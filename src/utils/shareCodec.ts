@@ -59,14 +59,18 @@ export function decodeShareCode(
   if (!raw) return null;
 
   const hashIdx = raw.indexOf('#');
-  if (hashIdx >= 0) {
-    const hash = raw.slice(hashIdx + 1);
-    const match = hash.match(/(?:^|&)share=([^&]+)/);
-    if (match) {
-      raw = decodeURIComponent(match[1]);
+  try {
+    if (hashIdx >= 0) {
+      const hash = raw.slice(hashIdx + 1);
+      const match = hash.match(/(?:^|&)share=([^&]+)/);
+      if (match) {
+        raw = decodeURIComponent(match[1]);
+      }
+    } else if (raw.startsWith('share=')) {
+      raw = decodeURIComponent(raw.slice(6));
     }
-  } else if (raw.startsWith('share=')) {
-    raw = decodeURIComponent(raw.slice(6));
+  } catch {
+    return null;
   }
 
   const parts = raw.split('.');

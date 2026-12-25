@@ -12,6 +12,7 @@ interface NotebookViewProps {
   expansions: number[];
   search: string;
   copyChannel?: CopyChannel;
+  friendUncheckedOnlySet?: Set<number> | null;
   forcedJob?: 'MIN' | 'BTN' | null;
   onSelectJob?: (job: 'MIN' | 'BTN') => void;
   onToggleItem: (id: number) => void;
@@ -37,6 +38,7 @@ export function NotebookView({
   expansions,
   search,
   copyChannel = '/e',
+  friendUncheckedOnlySet = null,
   forcedJob,
   onSelectJob,
   onToggleItem,
@@ -59,6 +61,7 @@ export function NotebookView({
 
   const matchesNotebookFilters = (it: GatheringItemRecord): boolean => {
     if (achievementOnly && !it.countsForAchievement) return false;
+    if (friendUncheckedOnlySet && (checkedSet.has(it.id) || friendUncheckedOnlySet.has(it.id))) return false;
     if (expansions.length > 0 && !expansions.includes(it.expansion)) return false;
     if (query) {
       const hay = `${it.nameTw} ${it.nameEn} ${it.nameJa} ${it.folkloreBookNameTw ?? ''} ${it.nodes
@@ -76,7 +79,7 @@ export function NotebookView({
       if (matchesNotebookFilters(it)) out.push(it);
     }
     return out.sort((a, b) => a.level - b.level || a.id - b.id);
-  }, [itemById, achievementOnly, expansions, query]);
+  }, [itemById, achievementOnly, expansions, query, checkedSet, friendUncheckedOnlySet]);
 
   const subtypePages = useMemo(() => {
     return pages.filter((p) => p.subType === subType);
@@ -101,7 +104,7 @@ export function NotebookView({
   const activeItems = useMemo(() => {
     if (!activePage) return [];
     return getVisibleItemsForPage(activePage);
-  }, [activePage, itemById, achievementOnly, expansions, query]);
+  }, [activePage, itemById, achievementOnly, expansions, query, checkedSet, friendUncheckedOnlySet]);
 
   const activeAchieveIds = useMemo(
     () => activeItems.filter((it) => it.countsForAchievement).map((it) => it.id),

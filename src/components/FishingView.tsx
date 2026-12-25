@@ -348,6 +348,7 @@ export function FishingView({
           checkedSet={checkedSet}
           ownedFolkloreIds={ownedFolkloreIds}
           copyChannel={copyChannel}
+          friendUncheckedOnlySet={friendUncheckedOnlySet}
           onToggleItem={onToggleItem}
           onToggleFolkloreBook={onToggleFolkloreBook}
           onCopyText={onCopyText}
@@ -1000,6 +1001,7 @@ function FishRadarSubView({
                   nowMs={nowMs}
                   checked={checkedSet.has(fish.id)}
                   ownedFolkloreIds={ownedFolkloreIds}
+                  copyChannel={copyChannel}
                   onToggle={onToggleItem}
                   onCopyText={onCopyText}
                   preferredSpotId={src.spotId}
@@ -1071,6 +1073,7 @@ function FishFastPathSubView({
   checkedSet,
   ownedFolkloreIds,
   copyChannel = '/e',
+  friendUncheckedOnlySet = null,
   onToggleItem,
   onToggleFolkloreBook,
   onCopyText,
@@ -1082,6 +1085,7 @@ function FishFastPathSubView({
   checkedSet: Set<number>;
   ownedFolkloreIds: Set<number>;
   copyChannel?: CopyChannel;
+  friendUncheckedOnlySet?: Set<number> | null;
   onToggleItem: (id: number) => void;
   onToggleFolkloreBook: (bookId: number) => void;
   onCopyText: (text: string, label: string) => void;
@@ -1092,6 +1096,7 @@ function FishFastPathSubView({
   const [onlyOwnedT4, setOnlyOwnedT4] = useState(true);
   const [sortLocked, setSortLocked] = useState(false);
   const [lockedOrder, setLockedOrder] = useState<number[]>([]);
+  const [lockedSpotOrder, setLockedSpotOrder] = useState<number[]>([]);
   const [lockedFishBySpot, setLockedFishBySpot] = useState<Record<number, number[]>>({});
   const [expandedMaps, setExpandedMaps] = useState<Set<number>>(new Set());
   const [expandedSpots, setExpandedSpots] = useState<Set<number>>(new Set());
@@ -1117,18 +1122,32 @@ function FishFastPathSubView({
   const t4u = t4.filter((f) => !checkedSet.has(f.id));
   const easyPool = t1u.length + t2u.length;
 
+  const coopMode = Boolean(friendUncheckedOnlySet);
+  const filterMutual = (arr: FishRecord[]) =>
+    friendUncheckedOnlySet ? arr.filter((f) => !friendUncheckedOnlySet.has(f.id)) : arr;
+  const t1Display = filterMutual(t1u);
+  const t2Display = filterMutual(t2u);
+  const t3Display = filterMutual(t3u);
+  const t4Display = filterMutual(t4u);
+
   const isFishInPool = (f: FishRecord): boolean => {
     if (!selectedTiers.includes(f.tier)) return false;
     if (!includeOcean && f.isOcean) return false;
     if (f.tier === 4 && onlyOwnedT4 && f.folkloreBookId && !ownedFolkloreIds.has(f.folkloreBookId)) return false;
+    if (friendUncheckedOnlySet && friendUncheckedOnlySet.has(f.id)) return false;
     return true;
   };
 
   const unlockSort = () => {
     setSortLocked(false);
     setLockedOrder([]);
+    setLockedSpotOrder([]);
     setLockedFishBySpot({});
   };
+
+  useEffect(() => {
+    unlockSort();
+  }, [friendUncheckedOnlySet]);
 
   const togglePoolTier = (t: number) => {
     unlockSort();
@@ -1143,7 +1162,10 @@ function FishFastPathSubView({
 
   // Build spot-level sweep entries
   const spotSweepList = useMemo(() => {
-    const orderRank = sortLocked && viewMode === 'bySpot' ? new Map(lockedOrder.map((id, i) => [id, i])) : null;
+    const orderRank =
+      sortLocked && lockedSpotOrder.length > 0
+        ? new Map(lockedSpotOrder.map((id, i) => [id, i]))
+        : null;
     const list = dataset.spots
       .map((sp) => {
         if (!includeOcean && sp.kind === 'ocean') return null;
@@ -1200,7 +1222,7 @@ function FishFastPathSubView({
     });
 
     return list;
-  }, [dataset, fishById, checkedSet, selectedTiers, includeOcean, onlyOwnedT4, ownedFolkloreIds, sortLocked, viewMode, lockedOrder, lockedFishBySpot]);
+  }, [dataset, fishById, checkedSet, friendUncheckedOnlySet, selectedTiers, includeOcean, onlyOwnedT4, ownedFolkloreIds, sortLocked, lockedSpotOrder, lockedFishBySpot]);
 
   // Build map-level grouped sweep entries (deduplicated new fish per map!)
   const mapSweepList = useMemo(() => {
@@ -1270,6 +1292,7 @@ function FishFastPathSubView({
       const fishSnap: Record<number, number[]> = {};
       for (const s of spotSweepList) fishSnap[s.spot.id] = s.fishes.map((f) => f.id);
       setLockedFishBySpot(fishSnap);
+      setLockedSpotOrder(spotSweepList.map((s) => s.spot.id));
       setLockedOrder(viewMode === 'byMap' ? mapSweepList.map((m) => m.mapId) : spotSweepList.map((s) => s.spot.id));
       setSortLocked(true);
     } else {
@@ -1395,7 +1418,13 @@ function FishFastPathSubView({
         <div className="flex flex-wrap items-center gap-2">
           <span className="font-bold" style={{ color }}>{title}</span>
           <span className="ff-badge tabular-nums" style={{ backgroundColor: bg, color }}>
-            {unchecked.length === 0 ? `✓ 全清 (${total})` : `剩餘 ${unchecked.length} / ${total}`}
+            {coopMode
+              ? unchecked.length === 0
+                ? '共同未釣 0'
+                : `共同未釣 ${unchecked.length} / ${total}`
+              : unchecked.length === 0
+                ? `✓ 全清 (${total})`
+                : `剩餘 ${unchecked.length} / ${total}`}
           </span>
         </div>
         {openTier[tier] ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -1404,8 +1433,8 @@ function FishFastPathSubView({
       {openTier[tier] && (
         <div className="space-y-2 p-3">
           {unchecked.length === 0 ? (
-            <div className="py-4 text-center text-xs" style={{ color: 'var(--accent-emerald)' }}>
-              ✓ 此分級已全部釣獲完成！
+            <div className="py-4 text-center text-xs" style={{ color: coopMode ? 'var(--text-muted)' : 'var(--accent-emerald)' }}>
+              {coopMode ? '沒有兩人共同未釣的魚類。' : '✓ 此分級已全部釣獲完成！'}
             </div>
           ) : (
             <>
@@ -1418,6 +1447,7 @@ function FishFastPathSubView({
                   nowMs={nowMs}
                   checked={checkedSet.has(fish.id)}
                   ownedFolkloreIds={ownedFolkloreIds}
+                  copyChannel={copyChannel}
                   onToggle={onToggleItem}
                   onCopyText={onCopyText}
                 />
@@ -1760,10 +1790,10 @@ function FishFastPathSubView({
       {/* Mode 3: Original Tier List */}
       {viewMode === 'byTier' && (
         <div className="space-y-3">
-          {renderTier(1, 'Tier 1：常駐無限制魚（隨時可釣、零門檻）', 'var(--accent-emerald)', 'var(--accent-emerald-dim)', t1.length, t1u)}
-          {renderTier(2, 'Tier 2：刺魚 ＆ 出海垂釣（快速衝種數捷徑）', 'var(--accent-sky)', 'var(--accent-sky-dim)', t2.length, t2u)}
-          {renderTier(3, 'Tier 3：限時／天氣／魚識（免傳承錄）', 'var(--accent-amber)', 'var(--accent-amber-dim)', t3.length, t3u)}
-          {renderTier(4, 'Tier 4：魚類傳承錄魚', 'var(--accent-purple)', 'var(--accent-purple-dim)', t4.length, t4u)}
+          {renderTier(1, 'Tier 1：常駐無限制魚（隨時可釣、零門檻）', 'var(--accent-emerald)', 'var(--accent-emerald-dim)', t1.length, t1Display)}
+          {renderTier(2, 'Tier 2：刺魚 ＆ 出海垂釣（快速衝種數捷徑）', 'var(--accent-sky)', 'var(--accent-sky-dim)', t2.length, t2Display)}
+          {renderTier(3, 'Tier 3：限時／天氣／魚識（免傳承錄）', 'var(--accent-amber)', 'var(--accent-amber-dim)', t3.length, t3Display)}
+          {renderTier(4, 'Tier 4：魚類傳承錄魚', 'var(--accent-purple)', 'var(--accent-purple-dim)', t4.length, t4Display)}
         </div>
       )}
 

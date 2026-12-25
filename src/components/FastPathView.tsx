@@ -10,6 +10,7 @@ interface FastPathViewProps {
   checkedSet: Set<number>;
   ownedFolkloreIds: Set<number>;
   copyChannel?: CopyChannel;
+  friendUncheckedOnlySet?: Set<number> | null;
   forcedJob?: 'MIN' | 'BTN' | null;
   onSelectJob?: (job: 'MIN' | 'BTN') => void;
   onToggleItem: (id: number) => void;
@@ -24,6 +25,7 @@ export function FastPathView({
   checkedSet,
   ownedFolkloreIds,
   copyChannel = '/e',
+  friendUncheckedOnlySet = null,
   forcedJob,
   onSelectJob,
   onToggleItem,
@@ -63,6 +65,15 @@ export function FastPathView({
   const t3u = uncheck(tiers.t3);
   const t4u = uncheck(tiers.t4);
   const t4OwnedUnchecked = t4u.filter((i) => i.folkloreBookId && ownedFolkloreIds.has(i.folkloreBookId));
+
+  const coopMode = Boolean(friendUncheckedOnlySet);
+  const filterMutual = (arr: GatheringItemRecord[]) =>
+    friendUncheckedOnlySet ? arr.filter((i) => !friendUncheckedOnlySet.has(i.id)) : arr;
+  const t1Display = filterMutual(t1u);
+  const t2Display = filterMutual(t2u);
+  const t3Display = filterMutual(t3u);
+  const t4Display = filterMutual(t4u);
+  const t4OwnedDisplay = t4Display.filter((i) => i.folkloreBookId && ownedFolkloreIds.has(i.folkloreBookId));
 
   // Unowned folklore books ranked by how many unchecked exclusive items they unlock
   const unownedBookRanking = useMemo(() => {
@@ -171,7 +182,8 @@ export function FastPathView({
         badgeBg="var(--accent-emerald-dim)"
         icon={<Sparkles className="h-4 w-4" />}
         total={tiers.t1.length}
-        unchecked={t1u}
+        unchecked={t1Display}
+        coopMode={coopMode}
         open={openTier[1]}
         onToggleOpen={() => setOpenTier((p) => ({ ...p, 1: !p[1] }))}
         checkedSet={checkedSet}
@@ -188,7 +200,8 @@ export function FastPathView({
         badgeBg="var(--accent-amber-dim)"
         icon={<EyeOff className="h-4 w-4" />}
         total={tiers.t2.length}
-        unchecked={t2u}
+        unchecked={t2Display}
+        coopMode={coopMode}
         open={openTier[2]}
         onToggleOpen={() => setOpenTier((p) => ({ ...p, 2: !p[2] }))}
         checkedSet={checkedSet}
@@ -205,7 +218,8 @@ export function FastPathView({
         badgeBg="var(--accent-blue-dim)"
         icon={<Clock className="h-4 w-4" />}
         total={tiers.t3.length}
-        unchecked={t3u}
+        unchecked={t3Display}
+        coopMode={coopMode}
         open={openTier[3]}
         onToggleOpen={() => setOpenTier((p) => ({ ...p, 3: !p[3] }))}
         checkedSet={checkedSet}
@@ -230,7 +244,9 @@ export function FastPathView({
               Tier 4：傳承錄限時點（含未購傳承錄 CP 值排行）
             </span>
             <span className="ff-badge tabular-nums" style={{ backgroundColor: 'var(--accent-purple-dim)', color: 'var(--accent-purple)' }}>
-              剩餘 {t4u.length} / {tiers.t4.length}（已購書可採 {t4OwnedUnchecked.length}）
+              {coopMode
+                ? `共同未採 ${t4Display.length} / ${tiers.t4.length}（已購書可採 ${t4OwnedDisplay.length}）`
+                : `剩餘 ${t4u.length} / ${tiers.t4.length}（已購書可採 ${t4OwnedUnchecked.length}）`}
             </span>
           </div>
           {openTier[4] ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -275,15 +291,17 @@ export function FastPathView({
             {/* Owned Folklore Unchecked Items */}
             <div>
               <h3 className="mb-2 text-xs font-bold" style={{ color: 'var(--text-secondary)' }}>
-                所有未採集之傳承錄素材（{t4u.length} 項）
+                {coopMode
+                  ? `兩人共同未採集之傳承錄素材（${t4Display.length} 項）`
+                  : `所有未採集之傳承錄素材（${t4Display.length} 項）`}
               </h3>
-              {t4u.length === 0 ? (
-                <div className="py-4 text-center text-xs" style={{ color: 'var(--accent-emerald)' }}>
-                  ✓ 全部傳承錄素材都已採集完成！
+              {t4Display.length === 0 ? (
+                <div className="py-4 text-center text-xs" style={{ color: coopMode ? 'var(--text-muted)' : 'var(--accent-emerald)' }}>
+                  {coopMode ? '沒有兩人共同未採的項目。' : '✓ 全部傳承錄素材都已採集完成！'}
                 </div>
               ) : (
                 <div className="space-y-2">
-                  {[...t4u]
+                  {[...t4Display]
                     .sort((a, b) => {
                       const aOwned = a.folkloreBookId && ownedFolkloreIds.has(a.folkloreBookId) ? 0 : 1;
                       const bOwned = b.folkloreBookId && ownedFolkloreIds.has(b.folkloreBookId) ? 0 : 1;
@@ -318,6 +336,7 @@ function TierSection({
   icon,
   total,
   unchecked,
+  coopMode = false,
   open,
   onToggleOpen,
   checkedSet,
@@ -333,6 +352,7 @@ function TierSection({
   icon: React.ReactNode;
   total: number;
   unchecked: GatheringItemRecord[];
+  coopMode?: boolean;
   open: boolean;
   onToggleOpen: () => void;
   checkedSet: Set<number>;
@@ -356,7 +376,13 @@ function TierSection({
             {title}
           </span>
           <span className="ff-badge tabular-nums" style={{ backgroundColor: badgeBg, color: badgeColor }}>
-            {unchecked.length === 0 ? `✓ 全清 (${total})` : `剩餘 ${unchecked.length} / ${total}`}
+            {coopMode
+              ? unchecked.length === 0
+                ? '共同未採 0'
+                : `共同未採 ${unchecked.length} / ${total}`
+              : unchecked.length === 0
+                ? `✓ 全清 (${total})`
+                : `剩餘 ${unchecked.length} / ${total}`}
           </span>
         </div>
         {open ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
@@ -365,8 +391,8 @@ function TierSection({
       {open && (
         <div className="space-y-2 p-3">
           {unchecked.length === 0 ? (
-            <div className="py-4 text-center text-xs" style={{ color: 'var(--accent-emerald)' }}>
-              ✓ 此分級已全部採集完成！
+            <div className="py-4 text-center text-xs" style={{ color: coopMode ? 'var(--text-muted)' : 'var(--accent-emerald)' }}>
+              {coopMode ? '沒有兩人共同未採的項目。' : '✓ 此分級已全部採集完成！'}
             </div>
           ) : (
             unchecked.map((item) => (

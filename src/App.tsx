@@ -297,10 +297,13 @@ export default function App() {
     tabRefs.current[nextTab]?.focus();
   };
 
+  const friendUncheckedOnlySet = coopBothUncheckedOnly && friend ? friend.checkedSet : null;
+
   const notebookMatchCount = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
     return dataset.items.filter((it) => {
       if (filters.achievementOnly && !it.countsForAchievement) return false;
+      if (friendUncheckedOnlySet && (checkedSet.has(it.id) || friendUncheckedOnlySet.has(it.id))) return false;
       if (filters.expansions.length > 0 && !filters.expansions.includes(it.expansion)) return false;
       if (q) {
         const hay = `${it.nameTw} ${it.nameEn} ${it.nameJa} ${it.folkloreBookNameTw ?? ''} ${it.nodes
@@ -310,7 +313,7 @@ export default function App() {
       }
       return true;
     }).length;
-  }, [filters.achievementOnly, filters.expansions, filters.search]);
+  }, [filters.achievementOnly, filters.expansions, filters.search, checkedSet, friendUncheckedOnlySet]);
 
   const copyChannel: CopyChannel = progress.copyChannel ?? '/e';
   const needsBackupReminder = useMemo(() => {
@@ -503,6 +506,7 @@ export default function App() {
               expansions={filters.expansions}
               search={filters.search}
               copyChannel={copyChannel}
+              friendUncheckedOnlySet={friendUncheckedOnlySet}
               forcedJob={forcedJob}
               onSelectJob={(job) => setFilters((prev) => ({ ...prev, job }))}
               onToggleItem={handleToggleItem}
@@ -547,6 +551,7 @@ export default function App() {
               checkedSet={checkedSet}
               ownedFolkloreIds={ownedFolkloreSet}
               copyChannel={copyChannel}
+              friendUncheckedOnlySet={friendUncheckedOnlySet}
               forcedJob={forcedJob}
               onSelectJob={(job) => setFilters((prev) => ({ ...prev, job }))}
               onToggleItem={handleToggleItem}
@@ -562,7 +567,7 @@ export default function App() {
               checkedSet={checkedSet}
               ownedFolkloreIds={ownedFolkloreSet}
               copyChannel={copyChannel}
-              friendUncheckedOnlySet={coopBothUncheckedOnly && friend ? friend.checkedSet : null}
+              friendUncheckedOnlySet={friendUncheckedOnlySet}
               onToggleItem={handleToggleItem}
               onBulkSetItems={handleBulkSetItems}
               onToggleFolkloreBook={handleToggleFolkloreBook}
