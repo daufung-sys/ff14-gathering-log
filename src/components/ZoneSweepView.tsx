@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { ChevronDown, ChevronUp, Clock, Lock, MapPin, Navigation, Unlock } from 'lucide-react';
-import type { GatheringItemRecord } from '../types';
+import type { CopyChannel, GatheringItemRecord } from '../types';
 import { formatDuration, getNodeWindowState } from '../utils/eorzeaTime';
 import { ItemRow } from './ItemRow';
 
@@ -9,6 +9,7 @@ interface ZoneSweepViewProps {
   nowMs: number;
   checkedSet: Set<number>;
   ownedFolkloreIds: Set<number>;
+  copyChannel?: CopyChannel;
   onToggleItem: (id: number) => void;
   onBulkSetItems: (ids: number[], checked: boolean) => void;
   onCopyText: (text: string, label: string) => void;
@@ -58,6 +59,7 @@ export function ZoneSweepView({
   nowMs,
   checkedSet,
   ownedFolkloreIds,
+  copyChannel = '/e',
   onToggleItem,
   onBulkSetItems,
   onCopyText,
@@ -361,6 +363,7 @@ export function ZoneSweepView({
                         item={item}
                         checked={checkedSet.has(item.id)}
                         ownedFolkloreIds={ownedFolkloreIds}
+                        copyChannel={copyChannel}
                         onToggle={onToggleItem}
                         onCopyText={onCopyText}
                         preferredZoneId={z.zoneId}

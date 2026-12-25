@@ -1,10 +1,11 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpenCheck, Clock, Fish, Map as MapIcon, Sparkles } from 'lucide-react';
+import { BookOpenCheck, Clock, Fish, HelpCircle, Map as MapIcon, Sparkles, Users, X } from 'lucide-react';
 import rawData from './data/gathering-data.json';
 import rawFishingData from './data/fishing-data.json';
-import type { ActiveTab, FilterState, FishingDataset, GatheringDataset, GatheringJob, UserProgressState } from './types';
+import type { ActiveTab, CopyChannel, FilterState, FishingDataset, FriendProgress, GatheringDataset, GatheringJob, UserProgressState } from './types';
 import { getEorzeaTime, getNodeWindowState } from './utils/eorzeaTime';
 import { createEmptyState, loadProgress, saveProgress } from './utils/storage';
+import { decodeShareCode } from './utils/shareCodec';
 import { playAlarmChime } from './utils/audio';
 import { HeaderDashboard } from './components/HeaderDashboard';
 import { FilterBar } from './components/FilterBar';
@@ -15,11 +16,19 @@ import { FastPathView } from './components/FastPathView';
 import { FishingView } from './components/FishingView';
 import { FolkloreModal } from './components/FolkloreModal';
 import { BackupModal } from './components/BackupModal';
+import { FriendCompareModal } from './components/FriendCompareModal';
+import { HelpModal } from './components/HelpModal';
 import { Toast } from './components/Toast';
 
 const dataset = rawData as unknown as GatheringDataset;
 const fishingDataset = rawFishingData as unknown as FishingDataset;
 const allFolkloreBooks = [...dataset.folkloreBooks, ...fishingDataset.folkloreBooks];
+const allTrackableIds = [
+  ...new Set([
+    ...dataset.items.map((it) => it.id),
+    ...fishingDataset.fishes.map((f) => f.id),
+  ]),
+].sort((a, b) => a - b);
 
 const TABS: Array<{ id: ActiveTab; label: string; icon: React.ReactNode }> = [
   { id: 'notebook', label: '筆記對照', icon: <BookOpenCheck className="h-4 w-4" /> },
@@ -43,6 +52,10 @@ export default function App() {
 
   const [folkloreOpen, setFolkloreOpen] = useState(false);
   const [backupOpen, setBackupOpen] = useState(false);
+  const [friendOpen, setFriendOpen] = useState(false);
+  const [helpOpen, setHelpOpen] = useState(false);
+  const [friend, setFriend] = useState<FriendProgress | null>(null);
+  const [coopBothUncheckedOnly, setCoopBothUncheckedOnly] = useState(false);
   const [toast, setToast] = useState<{ message: string; kind: 'success' | 'info' } | null>(null);
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -66,6 +79,26 @@ export default function App() {
     if (toastTimerRef.current !== null) window.clearTimeout(toastTimerRef.current);
     toastTimerRef.current = window.setTimeout(() => setToast(null), 2600);
   }, []);
+
+  // Load friend share code from URL hash (#share=...) on mount and hash changes
+  useEffect(() => {
+    const readHashShare = () => {
+      const hash = window.location.hash;
+      if (!hash.includes('share=')) return;
+      const decoded = decodeShareCode(hash, allTrackableIds);
+      if (decoded) {
+        setFriend({
+          name: decoded.name,
+          checkedSet: new Set(decoded.checkedIds),
+          rawCode: decoded.rawCode,
+        });
+        showToast(`已載入好友「${decoded.name}」的進度可供對比！`, 'info');
+      }
+    };
+    readHashShare();
+    window.addEventListener('hashchange', readHashShare);
+    return () => window.removeEventListener('hashchange', readHashShare);
+  }, [showToast]);
 
   const itemById = useMemo(() => new Map(dataset.items.map((it) => [it.id, it])), []);
   const checkedSet = useMemo(() => new Set(progress.checkedIds), [progress.checkedIds]);
@@ -141,6 +174,7 @@ export default function App() {
     const q = filters.search.trim().toLowerCase();
     return dataset.items.filter((it) => {
       if (filters.achievementOnly && !it.countsForAchievement) return false;
+      if (coopBothUncheckedOnly && friend && (checkedSet.has(it.id) || friend.checkedSet.has(it.id))) return false;
       if (filters.job !== 'ALL' && !it.jobs.includes(filters.job)) return false;
       if (filters.status === 'CHECKED' && !checkedSet.has(it.id)) return false;
       if (filters.status === 'UNCHECKED' && checkedSet.has(it.id)) return false;
@@ -164,7 +198,7 @@ export default function App() {
       }
       return true;
     });
-  }, [filters, checkedSet]);
+  }, [filters, checkedSet, coopBothUncheckedOnly, friend]);
 
   const handleToggleItem = useCallback((id: number) => {
     setProgress((prev) => {
@@ -278,6 +312,23 @@ export default function App() {
     }).length;
   }, [filters.achievementOnly, filters.expansions, filters.search]);
 
+  const copyChannel: CopyChannel = progress.copyChannel ?? '/e';
+  const needsBackupReminder = useMemo(() => {
+    if (progress.checkedIds.length < 10) return false;
+    if (!progress.lastBackupAt) return true;
+    const elapsedMs = nowMs - Date.parse(progress.lastBackupAt);
+    return Number.isNaN(elapsedMs) || elapsedMs > 7 * 24 * 60 * 60 * 1000;
+  }, [progress.checkedIds.length, progress.lastBackupAt, nowMs]);
+
+  const handleClearFriend = useCallback(() => {
+    setFriend(null);
+    setCoopBothUncheckedOnly(false);
+    if (window.location.hash.includes('share=')) {
+      window.history.replaceState(null, '', `${window.location.pathname}${window.location.search}`);
+    }
+    showToast('已退出好友對比模式', 'info');
+  }, [showToast]);
+
   const forcedJob: 'MIN' | 'BTN' | null =
     filters.job === 'MIN' || filters.job === 'BTN' ? filters.job : null;
   const focusedJobForHeader: 'ALL' | GatheringJob = activeTab === 'fishing' ? 'FSH' : filters.job;
@@ -297,16 +348,111 @@ export default function App() {
         ownedFolkloreCount={progress.ownedFolkloreIds.length}
         totalFolkloreCount={allFolkloreBooks.length}
         soundEnabled={progress.soundEnabled}
+        copyChannel={copyChannel}
+        friendLoadedName={friend?.name ?? null}
+        needsBackupReminder={needsBackupReminder}
         focusedJob={focusedJobForHeader}
         onToggleSound={() =>
           setProgress((prev) => ({ ...prev, soundEnabled: !prev.soundEnabled }))
         }
+        onChangeCopyChannel={(ch) => {
+          setProgress((prev) => ({ ...prev, copyChannel: ch }));
+          showToast(`複製巨集頻道已切換為 ${ch}`, 'info');
+        }}
         onOpenFolklore={() => setFolkloreOpen(true)}
+        onOpenFriendCompare={() => setFriendOpen(true)}
+        onOpenHelp={() => setHelpOpen(true)}
         onOpenBackup={() => setBackupOpen(true)}
         onSelectJobCard={handleSelectJobCard}
       />
 
       <main className="mx-auto max-w-7xl px-4 pt-3">
+        {/* First-visit Welcome Banner */}
+        {progress.checkedIds.length === 0 && !progress.welcomeDismissed && (
+          <div
+            className="ff-card mb-3 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+            style={{
+              borderColor: 'rgba(229, 184, 75, 0.35)',
+              backgroundColor: 'rgba(229, 184, 75, 0.08)',
+              color: 'var(--text-secondary)',
+            }}
+          >
+            <div className="flex items-center gap-2">
+              <HelpCircle className="h-4 w-4 shrink-0" style={{ color: 'var(--accent-gold)' }} />
+              <span>
+                <strong style={{ color: 'var(--text-primary)' }}>第一次使用？</strong>
+                所有進度只保存在你自己嘅瀏覽器，建議先用「筆記對照 → 整頁全選」快速同步舊進度！
+              </span>
+            </div>
+            <div className="flex items-center gap-2">
+              <button type="button" className="btn-surface btn-gold px-2.5 py-1 text-xs" onClick={() => setHelpOpen(true)}>
+                使用說明
+              </button>
+              <button
+                type="button"
+                aria-label="關閉提示"
+                className="cursor-pointer rounded p-1 hover:bg-[var(--bg-hover)]"
+                style={{ color: 'var(--text-muted)' }}
+                onClick={() => setProgress((prev) => ({ ...prev, welcomeDismissed: true }))}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+          </div>
+        )}
+
+        {/* Active Friend Co-op Banner */}
+        {friend && (
+          <div
+            className="ff-card mb-3 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+            style={{
+              borderColor: coopBothUncheckedOnly ? 'var(--accent-emerald)' : 'rgba(56, 189, 248, 0.45)',
+              backgroundColor: coopBothUncheckedOnly ? 'var(--accent-emerald-dim)' : 'var(--accent-sky-dim)',
+            }}
+          >
+            <div className="flex items-center gap-2" style={{ color: 'var(--text-primary)' }}>
+              <Users className="h-4 w-4 shrink-0" style={{ color: coopBothUncheckedOnly ? 'var(--accent-emerald)' : 'var(--accent-sky)' }} />
+              <span>
+                正在對比好友：<strong>{friend.name}</strong>
+                {coopBothUncheckedOnly && (
+                  <span className="ml-2 font-semibold" style={{ color: 'var(--accent-emerald)' }}>
+                    ● 只顯示兩人共同未採／未釣
+                  </span>
+                )}
+              </span>
+            </div>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <button
+                type="button"
+                aria-pressed={coopBothUncheckedOnly}
+                className="btn-surface px-2.5 py-1 text-xs font-semibold"
+                style={{
+                  borderColor: coopBothUncheckedOnly ? 'var(--accent-emerald)' : 'var(--border-strong)',
+                  backgroundColor: coopBothUncheckedOnly ? 'var(--bg-canvas)' : 'var(--bg-elevated)',
+                  color: coopBothUncheckedOnly ? 'var(--accent-emerald)' : 'var(--text-primary)',
+                }}
+                onClick={() => setCoopBothUncheckedOnly((v) => !v)}
+              >
+                {coopBothUncheckedOnly ? '取消共同篩選' : '只看共同未採／未釣'}
+              </button>
+              <button
+                type="button"
+                className="btn-surface px-2.5 py-1 text-xs"
+                onClick={() => setFriendOpen(true)}
+              >
+                對比詳情
+              </button>
+              <button
+                type="button"
+                className="btn-surface px-2 py-1 text-xs"
+                onClick={handleClearFriend}
+                title="退出好友對比"
+              >
+                <X className="h-3.5 w-3.5" />
+              </button>
+            </div>
+          </div>
+        )}
         {/* Accessible Tablist */}
         <div role="tablist" aria-label="檢視模式" className="ff-tablist mb-4">
           {TABS.map((tab, idx) => {
@@ -356,6 +502,7 @@ export default function App() {
               achievementOnly={filters.achievementOnly}
               expansions={filters.expansions}
               search={filters.search}
+              copyChannel={copyChannel}
               forcedJob={forcedJob}
               onSelectJob={(job) => setFilters((prev) => ({ ...prev, job }))}
               onToggleItem={handleToggleItem}
@@ -370,6 +517,7 @@ export default function App() {
               nowMs={nowMs}
               checkedSet={checkedSet}
               ownedFolkloreIds={ownedFolkloreSet}
+              copyChannel={copyChannel}
               onToggleItem={handleToggleItem}
               onBulkSetItems={handleBulkSetItems}
               onCopyText={handleCopyText}
@@ -384,6 +532,7 @@ export default function App() {
               ownedFolkloreIds={ownedFolkloreSet}
               alarmNodeKeys={alarmNodeSet}
               jobFilter={filters.job}
+              copyChannel={copyChannel}
               onToggleItem={handleToggleItem}
               onToggleAlarm={handleToggleAlarm}
               onCopyText={handleCopyText}
@@ -397,6 +546,7 @@ export default function App() {
               targets={dataset.meta.targets}
               checkedSet={checkedSet}
               ownedFolkloreIds={ownedFolkloreSet}
+              copyChannel={copyChannel}
               forcedJob={forcedJob}
               onSelectJob={(job) => setFilters((prev) => ({ ...prev, job }))}
               onToggleItem={handleToggleItem}
@@ -411,6 +561,8 @@ export default function App() {
               nowMs={nowMs}
               checkedSet={checkedSet}
               ownedFolkloreIds={ownedFolkloreSet}
+              copyChannel={copyChannel}
+              friendUncheckedOnlySet={coopBothUncheckedOnly && friend ? friend.checkedSet : null}
               onToggleItem={handleToggleItem}
               onBulkSetItems={handleBulkSetItems}
               onToggleFolkloreBook={handleToggleFolkloreBook}
@@ -445,12 +597,40 @@ export default function App() {
           setProgress(next);
           showToast(`成功匯入 ${next.checkedIds.length} 項進度與 ${next.ownedFolkloreIds.length} 本傳承錄`);
         }}
+        onMarkBackedUp={() =>
+          setProgress((prev) => ({ ...prev, lastBackupAt: new Date().toISOString() }))
+        }
         onReset={() => {
           setProgress(createEmptyState());
           showToast('已重置全部進度', 'info');
         }}
         onCopyText={handleCopyText}
       />
+
+      <FriendCompareModal
+        open={friendOpen}
+        profileName={progress.profileName ?? ''}
+        checkedIds={progress.checkedIds}
+        checkedSet={checkedSet}
+        allTrackableIds={allTrackableIds}
+        gatheringDataset={dataset}
+        fishingDataset={fishingDataset}
+        friend={friend}
+        coopBothUncheckedOnly={coopBothUncheckedOnly}
+        onClose={() => setFriendOpen(false)}
+        onChangeProfileName={(name) =>
+          setProgress((prev) => ({ ...prev, profileName: name }))
+        }
+        onLoadFriend={(nextFriend) => {
+          setFriend(nextFriend);
+          showToast(`已載入好友「${nextFriend.name}」的進度！`);
+        }}
+        onClearFriend={handleClearFriend}
+        onToggleCoopOnly={setCoopBothUncheckedOnly}
+        onCopyText={handleCopyText}
+      />
+
+      <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
 
       <Toast message={toast?.message ?? null} kind={toast?.kind} />
     </div>

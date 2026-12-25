@@ -8,11 +8,12 @@ interface BackupModalProps {
   state: UserProgressState;
   onClose: () => void;
   onImport: (next: UserProgressState) => void;
+  onMarkBackedUp: () => void;
   onReset: () => void;
   onCopyText: (text: string, label: string) => void;
 }
 
-export function BackupModal({ open, state, onClose, onImport, onReset, onCopyText }: BackupModalProps) {
+export function BackupModal({ open, state, onClose, onImport, onMarkBackedUp, onReset, onCopyText }: BackupModalProps) {
   const dialogRef = useRef<HTMLDialogElement>(null);
   const fileRef = useRef<HTMLInputElement>(null);
   const [pasteText, setPasteText] = useState('');
@@ -63,6 +64,7 @@ export function BackupModal({ open, state, onClose, onImport, onReset, onCopyTex
     a.download = `ff14-gathering-backup-${new Date().toISOString().slice(0, 10)}.json`;
     a.click();
     URL.revokeObjectURL(url);
+    onMarkBackedUp();
   };
 
   const applyImportJson = (rawText: string) => {
@@ -130,7 +132,14 @@ export function BackupModal({ open, state, onClose, onImport, onReset, onCopyTex
               <button type="button" className="btn-surface btn-gold" onClick={handleDownload}>
                 <Download className="h-4 w-4" /> 下載 .json 備份檔
               </button>
-              <button type="button" className="btn-surface" onClick={() => onCopyText(exportJson, '進度 JSON')}>
+              <button
+                type="button"
+                className="btn-surface"
+                onClick={() => {
+                  onCopyText(exportJson, '進度 JSON');
+                  onMarkBackedUp();
+                }}
+              >
                 <Copy className="h-4 w-4" /> 複製 JSON 到剪貼簿
               </button>
             </div>

@@ -13,7 +13,7 @@ import {
   Target,
   Waves,
 } from 'lucide-react';
-import type { FishingDataset, FishingSpotRecord, FishRecord, FishSourceInfo } from '../types';
+import type { CopyChannel, FishingDataset, FishingSpotRecord, FishRecord, FishSourceInfo } from '../types';
 import { formatDuration, formatEtWindows, getNodeWindowState } from '../utils/eorzeaTime';
 
 interface FishRowProps {
@@ -25,6 +25,7 @@ interface FishRowProps {
   ownedFolkloreIds: Set<number>;
   onToggle: (id: number) => void;
   onCopyText: (text: string, label: string) => void;
+  copyChannel?: CopyChannel;
   preferredSpotId?: number;
   deferred?: boolean;
 }
@@ -94,12 +95,18 @@ export function FishIcon({ src, alt, isSpear }: { src: string; alt: string; isSp
   );
 }
 
-function buildFishCoordText(fish: FishRecord, spot: FishingSpotRecord, src: FishSourceInfo | undefined, dataset: FishingDataset): string {
+function buildFishCoordText(
+  fish: FishRecord,
+  spot: FishingSpotRecord,
+  src: FishSourceInfo | undefined,
+  dataset: FishingDataset,
+  channel: CopyChannel = '/e'
+): string {
   const spotLabel = formatSpotDisplay(spot);
   const tp = spot.aetheryteTw ? ` 傳送:${spot.aetheryteTw}` : '';
   const bait = src?.baitId ? ` 魚餌:${dataset.baits[src.baitId]?.nameTw ?? ''}` : '';
   const win = src?.spawn !== undefined && src?.durationHours ? ` ${formatEtWindows([src.spawn], src.durationHours * 60)}` : '';
-  return `/e ${fish.nameTw} ${spotLabel} (${spot.x}, ${spot.y})${tp}${bait}${win}`;
+  return `${channel} ${fish.nameTw} ${spotLabel} (${spot.x}, ${spot.y})${tp}${bait}${win}`;
 }
 
 export function FishRow({
@@ -111,6 +118,7 @@ export function FishRow({
   ownedFolkloreIds,
   onToggle,
   onCopyText,
+  copyChannel = '/e',
   preferredSpotId,
   deferred = true,
 }: FishRowProps) {
@@ -343,7 +351,7 @@ export function FishRow({
               <button
                 type="button"
                 className="btn-surface px-2"
-                onClick={() => onCopyText(buildFishCoordText(fish, primarySpot, primarySrc, dataset), `${fish.nameTw} 座標`)}
+                onClick={() => onCopyText(buildFishCoordText(fish, primarySpot, primarySrc, dataset, copyChannel), `${fish.nameTw} 座標 (${copyChannel})`)}
                 title="複製釣點與魚餌資訊"
                 aria-label={`複製 ${fish.nameTw} 座標`}
               >
@@ -393,7 +401,7 @@ export function FishRow({
                 <button
                   type="button"
                   className="btn-surface px-2 py-1 text-[11px]"
-                  onClick={() => onCopyText(buildFishCoordText(fish, sp, src, dataset), `${fish.nameTw} 座標`)}
+                  onClick={() => onCopyText(buildFishCoordText(fish, sp, src, dataset, copyChannel), `${fish.nameTw} 座標 (${copyChannel})`)}
                 >
                   <Copy className="h-3 w-3" /> 複製
                 </button>

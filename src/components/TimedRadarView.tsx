@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Bell, BellOff, BookOpen, Clock, Copy, MapPin, Radio, Sparkles } from 'lucide-react';
-import type { GatheringItemRecord, GatheringJob, GatheringNodeInfo } from '../types';
+import type { CopyChannel, GatheringItemRecord, GatheringJob, GatheringNodeInfo } from '../types';
 import { formatDuration, formatEtWindows, formatLocalClock, getNodeWindowState } from '../utils/eorzeaTime';
 import { ItemIcon } from './ItemRow';
 
@@ -11,6 +11,7 @@ interface TimedRadarViewProps {
   ownedFolkloreIds: Set<number>;
   alarmNodeKeys: Set<string>;
   jobFilter: 'ALL' | GatheringJob;
+  copyChannel?: CopyChannel;
   onToggleItem: (id: number) => void;
   onToggleAlarm: (nodeKey: string) => void;
   onCopyText: (text: string, label: string) => void;
@@ -31,6 +32,7 @@ export function TimedRadarView({
   ownedFolkloreIds,
   alarmNodeKeys,
   jobFilter,
+  copyChannel = '/e',
   onToggleItem,
   onToggleAlarm,
   onCopyText,
@@ -141,6 +143,7 @@ export function TimedRadarView({
                 entry={entry}
                 checked={checkedSet.has(entry.item.id)}
                 alarmed={alarmNodeKeys.has(entry.key)}
+                copyChannel={copyChannel}
                 onToggleItem={onToggleItem}
                 onToggleAlarm={onToggleAlarm}
                 onCopyText={onCopyText}
@@ -174,6 +177,7 @@ export function TimedRadarView({
                 entry={entry}
                 checked={checkedSet.has(entry.item.id)}
                 alarmed={alarmNodeKeys.has(entry.key)}
+                copyChannel={copyChannel}
                 onToggleItem={onToggleItem}
                 onToggleAlarm={onToggleAlarm}
                 onCopyText={onCopyText}
@@ -196,6 +200,7 @@ function RadarCard({
   entry,
   checked,
   alarmed,
+  copyChannel = '/e',
   onToggleItem,
   onToggleAlarm,
   onCopyText,
@@ -204,6 +209,7 @@ function RadarCard({
   entry: TimedEntry;
   checked: boolean;
   alarmed: boolean;
+  copyChannel?: CopyChannel;
   onToggleItem: (id: number) => void;
   onToggleAlarm: (key: string) => void;
   onCopyText: (text: string, label: string) => void;
@@ -211,7 +217,7 @@ function RadarCard({
 }) {
   const { item, node, window: win, hasBook } = entry;
   const isMin = node.type === 0 || node.type === 1;
-  const coordText = `/e ${item.nameTw} ${node.zoneNameTw}${node.subAreaNameTw ? `・${node.subAreaNameTw}` : ''} (${node.x}, ${node.y})${node.aetheryteTw ? ` 傳送:${node.aetheryteTw}` : ''} ${formatEtWindows(node.spawns, node.duration)}`;
+  const coordText = `${copyChannel} ${item.nameTw} ${node.zoneNameTw}${node.subAreaNameTw ? `・${node.subAreaNameTw}` : ''} (${node.x}, ${node.y})${node.aetheryteTw ? ` 傳送:${node.aetheryteTw}` : ''} ${formatEtWindows(node.spawns, node.duration)}`;
 
   return (
     <div
@@ -359,7 +365,7 @@ function RadarCard({
               <button
                 type="button"
                 className="btn-surface px-2 py-1"
-                onClick={() => onCopyText(coordText, `${item.nameTw} 座標`)}
+                onClick={() => onCopyText(coordText, `${item.nameTw} 座標 (${copyChannel})`)}
                 title="複製座標"
               >
                 <Copy className="h-3.5 w-3.5" />

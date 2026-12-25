@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpen, CheckCircle2, Leaf, Pickaxe } from 'lucide-react';
-import type { GatheringItemRecord, NotebookPageRecord } from '../types';
+import type { CopyChannel, GatheringItemRecord, NotebookPageRecord } from '../types';
 import { ItemRow } from './ItemRow';
 
 interface NotebookViewProps {
@@ -11,6 +11,7 @@ interface NotebookViewProps {
   achievementOnly: boolean;
   expansions: number[];
   search: string;
+  copyChannel?: CopyChannel;
   forcedJob?: 'MIN' | 'BTN' | null;
   onSelectJob?: (job: 'MIN' | 'BTN') => void;
   onToggleItem: (id: number) => void;
@@ -35,6 +36,7 @@ export function NotebookView({
   achievementOnly,
   expansions,
   search,
+  copyChannel = '/e',
   forcedJob,
   onSelectJob,
   onToggleItem,
@@ -180,6 +182,7 @@ export function NotebookView({
                   item={item}
                   checked={checkedSet.has(item.id)}
                   ownedFolkloreIds={ownedFolkloreIds}
+                  copyChannel={copyChannel}
                   onToggle={onToggleItem}
                   onCopyText={onCopyText}
                 />
@@ -308,6 +311,7 @@ export function NotebookView({
                       item={item}
                       checked={checkedSet.has(item.id)}
                       ownedFolkloreIds={ownedFolkloreIds}
+                      copyChannel={copyChannel}
                       onToggle={onToggleItem}
                       onCopyText={onCopyText}
                       deferred={false}

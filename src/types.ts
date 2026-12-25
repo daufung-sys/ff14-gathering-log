@@ -185,10 +185,22 @@ export interface FilterState {
   achievementOnly: boolean;
 }
 
+export type CopyChannel = '/e' | '/p' | '/fc';
+
 export interface UserProgressState {
   checkedIds: number[];
   ownedFolkloreIds: number[];
   alarmNodeKeys: string[];
   soundEnabled: boolean;
   updatedAt: string;
+  profileName?: string;
+  copyChannel?: CopyChannel;
+  lastBackupAt?: string | null;
+  welcomeDismissed?: boolean;
+}
+
+export interface FriendProgress {
+  name: string;
+  checkedSet: Set<number>;
+  rawCode: string;
 }

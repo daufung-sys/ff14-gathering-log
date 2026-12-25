@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { BookOpen, CheckCircle2, ChevronDown, ChevronUp, Clock, EyeOff, Leaf, Pickaxe, Sparkles, Trophy } from 'lucide-react';
-import type { FolkloreBookRecord, GatheringItemRecord, JobTargetMeta } from '../types';
+import type { CopyChannel, FolkloreBookRecord, GatheringItemRecord, JobTargetMeta } from '../types';
 import { ItemRow } from './ItemRow';
 
 interface FastPathViewProps {
@@ -9,6 +9,7 @@ interface FastPathViewProps {
   targets: Record<'MIN' | 'BTN', JobTargetMeta>;
   checkedSet: Set<number>;
   ownedFolkloreIds: Set<number>;
+  copyChannel?: CopyChannel;
   forcedJob?: 'MIN' | 'BTN' | null;
   onSelectJob?: (job: 'MIN' | 'BTN') => void;
   onToggleItem: (id: number) => void;
@@ -22,6 +23,7 @@ export function FastPathView({
   targets,
   checkedSet,
   ownedFolkloreIds,
+  copyChannel = '/e',
   forcedJob,
   onSelectJob,
   onToggleItem,
@@ -174,6 +176,7 @@ export function FastPathView({
         onToggleOpen={() => setOpenTier((p) => ({ ...p, 1: !p[1] }))}
         checkedSet={checkedSet}
         ownedFolkloreIds={ownedFolkloreIds}
+        copyChannel={copyChannel}
         onToggleItem={onToggleItem}
         onCopyText={onCopyText}
       />
@@ -190,6 +193,7 @@ export function FastPathView({
         onToggleOpen={() => setOpenTier((p) => ({ ...p, 2: !p[2] }))}
         checkedSet={checkedSet}
         ownedFolkloreIds={ownedFolkloreIds}
+        copyChannel={copyChannel}
         onToggleItem={onToggleItem}
         onCopyText={onCopyText}
       />
@@ -206,6 +210,7 @@ export function FastPathView({
         onToggleOpen={() => setOpenTier((p) => ({ ...p, 3: !p[3] }))}
         checkedSet={checkedSet}
         ownedFolkloreIds={ownedFolkloreIds}
+        copyChannel={copyChannel}
         onToggleItem={onToggleItem}
         onCopyText={onCopyText}
       />
@@ -291,6 +296,7 @@ export function FastPathView({
                         item={item}
                         checked={checkedSet.has(item.id)}
                         ownedFolkloreIds={ownedFolkloreIds}
+                        copyChannel={copyChannel}
                         onToggle={onToggleItem}
                         onCopyText={onCopyText}
                       />
@@ -316,6 +322,7 @@ function TierSection({
   onToggleOpen,
   checkedSet,
   ownedFolkloreIds,
+  copyChannel = '/e',
   onToggleItem,
   onCopyText,
 }: {
@@ -330,6 +337,7 @@ function TierSection({
   onToggleOpen: () => void;
   checkedSet: Set<number>;
   ownedFolkloreIds: Set<number>;
+  copyChannel?: CopyChannel;
   onToggleItem: (id: number) => void;
   onCopyText: (text: string, label: string) => void;
 }) {
@@ -367,6 +375,7 @@ function TierSection({
                 item={item}
                 checked={checkedSet.has(item.id)}
                 ownedFolkloreIds={ownedFolkloreIds}
+                copyChannel={copyChannel}
                 onToggle={onToggleItem}
                 onCopyText={onCopyText}
               />

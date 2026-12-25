@@ -1,4 +1,5 @@
-import { Check, Search, X } from 'lucide-react';
+import { useState } from 'react';
+import { Check, ChevronDown, ChevronUp, Search, SlidersHorizontal, X } from 'lucide-react';
 import type { FilterState, ItemKindFilter } from '../types';
 
 interface FilterBarProps {
@@ -35,6 +36,13 @@ export function FilterBar({
   hideKind = false,
   hideStatus = false,
 }: FilterBarProps) {
+  const [filtersOpen, setFiltersOpen] = useState(true);
+  const activeFilterCount =
+    filters.expansions.length +
+    (hideKind ? 0 : filters.kinds.length) +
+    (!hideJob && filters.job !== 'ALL' ? 1 : 0) +
+    (!hideStatus && filters.status !== 'ALL' ? 1 : 0);
+
   const toggleExpansion = (val: number) => {
     const next = filters.expansions.includes(val)
       ? filters.expansions.filter((v) => v !== val)
@@ -101,13 +109,32 @@ export function FilterBar({
           <span>僅計入成就素材</span>
         </label>
 
+        <button
+          type="button"
+          aria-expanded={filtersOpen}
+          onClick={() => setFiltersOpen((v) => !v)}
+          className="btn-surface text-xs"
+          style={
+            activeFilterCount > 0 && !filtersOpen
+              ? { borderColor: 'var(--accent-gold)', color: 'var(--accent-gold)', backgroundColor: 'var(--accent-gold-dim)' }
+              : undefined
+          }
+        >
+          <SlidersHorizontal className="h-3.5 w-3.5" />
+          <span>{filtersOpen ? '收合篩選' : '展開篩選'}</span>
+          {activeFilterCount > 0 && (
+            <span className="tabular-nums font-bold">({activeFilterCount})</span>
+          )}
+          {filtersOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+        </button>
+
         <span className="tabular-nums text-xs" style={{ color: 'var(--text-muted)' }}>
           符合 <strong style={{ color: 'var(--text-primary)' }}>{resultCount}</strong> 項
         </span>
       </div>
 
       {/* Single-select pills (Job & Status) */}
-      {(!hideJob || !hideStatus) && (
+      {filtersOpen && (!hideJob || !hideStatus) && (
         <div className="flex flex-wrap items-center gap-3 text-xs">
           {!hideJob && (
             <SegmentedPills
@@ -138,6 +165,7 @@ export function FilterBar({
       )}
 
       {/* Multi-select chips (Expansion & Kind) */}
+      {filtersOpen && (
       <div className="flex flex-col gap-2 text-xs">
         <MultiSelectPills
           label="版本（可複選）"
@@ -159,6 +187,7 @@ export function FilterBar({
           />
         )}
       </div>
+      )}
     </div>
   );
 }

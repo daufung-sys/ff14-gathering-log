@@ -12,7 +12,7 @@ import {
   Pickaxe,
   Sparkles,
 } from 'lucide-react';
-import type { GatheringItemRecord, GatheringNodeInfo } from '../types';
+import type { CopyChannel, GatheringItemRecord, GatheringNodeInfo } from '../types';
 import { formatEtWindows } from '../utils/eorzeaTime';
 
 interface ItemRowProps {
@@ -21,6 +21,7 @@ interface ItemRowProps {
   ownedFolkloreIds: Set<number>;
   onToggle: (id: number) => void;
   onCopyText: (text: string, label: string) => void;
+  copyChannel?: CopyChannel;
   preferredZoneId?: number;
   deferred?: boolean;
 }
@@ -65,11 +66,11 @@ export function ItemIcon({ src, alt, isMin }: { src: string; alt: string; isMin:
   );
 }
 
-function buildCoordText(item: GatheringItemRecord, node: GatheringNodeInfo): string {
+function buildCoordText(item: GatheringItemRecord, node: GatheringNodeInfo, channel: CopyChannel = '/e'): string {
   const teleport = node.aetheryteTw ? ` 傳送:${node.aetheryteTw}` : '';
   const sub = node.subAreaNameTw ? `・${node.subAreaNameTw}` : '';
   const windowText = node.spawns.length > 0 ? ` ${formatEtWindows(node.spawns, node.duration)}` : '';
-  return `/e ${item.nameTw} ${node.zoneNameTw}${sub} (${node.x}, ${node.y})${teleport}${windowText}`;
+  return `${channel} ${item.nameTw} ${node.zoneNameTw}${sub} (${node.x}, ${node.y})${teleport}${windowText}`;
 }
 
 export function ItemRow({
@@ -78,6 +79,7 @@ export function ItemRow({
   ownedFolkloreIds,
   onToggle,
   onCopyText,
+  copyChannel = '/e',
   preferredZoneId,
   deferred = true,
 }: ItemRowProps) {
@@ -271,7 +273,7 @@ export function ItemRow({
               <button
                 type="button"
                 className="btn-surface px-2"
-                onClick={() => onCopyText(buildCoordText(item, primaryNode), `${item.nameTw} 座標`)}
+                onClick={() => onCopyText(buildCoordText(item, primaryNode, copyChannel), `${item.nameTw} 座標 (${copyChannel})`)}
                 title="複製座標巨集文字"
                 aria-label={`複製 ${item.nameTw} 座標`}
               >
@@ -324,7 +326,7 @@ export function ItemRow({
               <button
                 type="button"
                 className="btn-surface px-2 py-1 text-[11px]"
-                onClick={() => onCopyText(buildCoordText(item, n), `${item.nameTw} 座標`)}
+                onClick={() => onCopyText(buildCoordText(item, n, copyChannel), `${item.nameTw} 座標 (${copyChannel})`)}
               >
                 <Copy className="h-3 w-3" /> 複製
               </button>

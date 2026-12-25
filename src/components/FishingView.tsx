@@ -13,13 +13,14 @@ import {
   Navigation,
   Radio,
   Search,
+  SlidersHorizontal,
   Sparkles,
   Target,
   Trophy,
   Unlock,
   X,
 } from 'lucide-react';
-import type { FishingDataset, FishingSpotRecord, FishRecord, FishSourceInfo } from '../types';
+import type { CopyChannel, FishingDataset, FishingSpotRecord, FishRecord, FishSourceInfo } from '../types';
 import { formatDuration, formatEtWindows, formatLocalClock, getNodeWindowState } from '../utils/eorzeaTime';
 import { getRegionForSpot } from '../data/fishingRegions';
 import { FishRow, formatSpotDisplay } from './FishRow';
@@ -34,6 +35,8 @@ interface FishingViewProps {
   nowMs: number;
   checkedSet: Set<number>;
   ownedFolkloreIds: Set<number>;
+  copyChannel?: CopyChannel;
+  friendUncheckedOnlySet?: Set<number> | null;
   onToggleItem: (id: number) => void;
   onBulkSetItems: (ids: number[], checked: boolean) => void;
   onToggleFolkloreBook: (bookId: number) => void;
@@ -54,17 +57,25 @@ export function FishingView({
   nowMs,
   checkedSet,
   ownedFolkloreIds,
+  copyChannel = '/e',
+  friendUncheckedOnlySet = null,
   onToggleItem,
   onBulkSetItems,
   onToggleFolkloreBook,
   onCopyText,
 }: FishingViewProps) {
   const [subMode, setSubMode] = useState<FishSubMode>('spots');
+  const [filtersOpen, setFiltersOpen] = useState(true);
   const [search, setSearch] = useState('');
   const [kindFilters, setKindFilters] = useState<SpotKind[]>([]);
   const [expFilters, setExpFilters] = useState<number[]>([]);
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'UNCHECKED' | 'CHECKED'>('ALL');
   const [condFilters, setCondFilters] = useState<FishCond[]>([]);
+
+  const activeFilterCount =
+    kindFilters.length +
+    expFilters.length +
+    (subMode === 'spots' ? condFilters.length + (statusFilter !== 'ALL' ? 1 : 0) : 0);
 
   const toggleVal = <T,>(arr: T[], val: T): T[] =>
     arr.includes(val) ? arr.filter((x) => x !== val) : [...arr, val];
@@ -75,6 +86,7 @@ export function FishingView({
   const query = search.trim().toLowerCase();
 
   const fishMatchesFilters = (f: FishRecord): boolean => {
+    if (friendUncheckedOnlySet && (checkedSet.has(f.id) || friendUncheckedOnlySet.has(f.id))) return false;
     if (kindFilters.length > 0) {
       const ok = kindFilters.some((k) => {
         if (k === 'spear') return f.kind === 'spear';
@@ -189,7 +201,29 @@ export function FishingView({
                 </button>
               )}
             </div>
-            <MultiSelectPills
+            <button
+              type="button"
+              aria-expanded={filtersOpen}
+              onClick={() => setFiltersOpen((v) => !v)}
+              className="btn-surface text-xs"
+              style={
+                activeFilterCount > 0 && !filtersOpen
+                  ? { borderColor: 'var(--accent-sky)', color: 'var(--accent-sky)', backgroundColor: 'var(--accent-sky-dim)' }
+                  : undefined
+              }
+            >
+              <SlidersHorizontal className="h-3.5 w-3.5" />
+              <span>{filtersOpen ? '收合篩選' : '展開篩選'}</span>
+              {activeFilterCount > 0 && (
+                <span className="tabular-nums font-bold">({activeFilterCount})</span>
+              )}
+              {filtersOpen ? <ChevronUp className="h-3.5 w-3.5" /> : <ChevronDown className="h-3.5 w-3.5" />}
+            </button>
+          </div>
+
+          {filtersOpen && (
+          <>
+          <MultiSelectPills
               label="類型"
               allLabel="全部"
               selected={kindFilters}
@@ -203,7 +237,6 @@ export function FishingView({
               accent="var(--accent-sky)"
               accentDim="var(--accent-sky-dim)"
             />
-          </div>
 
           <div className="flex flex-col gap-2 text-xs">
             {subMode === 'spots' && (
@@ -269,6 +302,8 @@ export function FishingView({
               />
             )}
           </div>
+          </>
+          )}
         </div>
       )}
 
@@ -280,6 +315,7 @@ export function FishingView({
           nowMs={nowMs}
           checkedSet={checkedSet}
           ownedFolkloreIds={ownedFolkloreIds}
+          copyChannel={copyChannel}
           query={query}
           kindFilters={kindFilters}
           fishMatchesFilters={fishMatchesFilters}
@@ -296,6 +332,7 @@ export function FishingView({
           nowMs={nowMs}
           checkedSet={checkedSet}
           ownedFolkloreIds={ownedFolkloreIds}
+          copyChannel={copyChannel}
           fishMatchesFilters={fishMatchesFilters}
           onToggleItem={onToggleItem}
           onCopyText={onCopyText}
@@ -310,6 +347,7 @@ export function FishingView({
           fshCount={fshCount}
           checkedSet={checkedSet}
           ownedFolkloreIds={ownedFolkloreIds}
+          copyChannel={copyChannel}
           onToggleItem={onToggleItem}
           onToggleFolkloreBook={onToggleFolkloreBook}
           onCopyText={onCopyText}
@@ -327,6 +365,7 @@ function SpotLogSubView({
   nowMs,
   checkedSet,
   ownedFolkloreIds,
+  copyChannel = '/e',
   query,
   kindFilters,
   fishMatchesFilters,
@@ -340,6 +379,7 @@ function SpotLogSubView({
   nowMs: number;
   checkedSet: Set<number>;
   ownedFolkloreIds: Set<number>;
+  copyChannel?: CopyChannel;
   query: string;
   kindFilters: SpotKind[];
   fishMatchesFilters: (f: FishRecord) => boolean;
@@ -550,6 +590,7 @@ function SpotLogSubView({
                 nowMs={nowMs}
                 checked={checkedSet.has(fish.id)}
                 ownedFolkloreIds={ownedFolkloreIds}
+                copyChannel={copyChannel}
                 onToggle={onToggleItem}
                 onCopyText={onCopyText}
               />
@@ -810,6 +851,7 @@ function FishRadarSubView({
   nowMs,
   checkedSet,
   ownedFolkloreIds,
+  copyChannel = '/e',
   fishMatchesFilters,
   onToggleItem,
   onCopyText,
@@ -819,6 +861,7 @@ function FishRadarSubView({
   nowMs: number;
   checkedSet: Set<number>;
   ownedFolkloreIds: Set<number>;
+  copyChannel?: CopyChannel;
   fishMatchesFilters: (f: FishRecord) => boolean;
   onToggleItem: (id: number) => void;
   onCopyText: (text: string, label: string) => void;
@@ -920,6 +963,7 @@ function FishRadarSubView({
                 nowMs={nowMs}
                 checked={checkedSet.has(fish.id)}
                 ownedFolkloreIds={ownedFolkloreIds}
+                copyChannel={copyChannel}
                 onToggle={onToggleItem}
                 onCopyText={onCopyText}
                 preferredSpotId={src.spotId}
@@ -1026,6 +1070,7 @@ function FishFastPathSubView({
   fshCount,
   checkedSet,
   ownedFolkloreIds,
+  copyChannel = '/e',
   onToggleItem,
   onToggleFolkloreBook,
   onCopyText,
@@ -1036,6 +1081,7 @@ function FishFastPathSubView({
   fshCount: number;
   checkedSet: Set<number>;
   ownedFolkloreIds: Set<number>;
+  copyChannel?: CopyChannel;
   onToggleItem: (id: number) => void;
   onToggleFolkloreBook: (bookId: number) => void;
   onCopyText: (text: string, label: string) => void;
@@ -1318,6 +1364,7 @@ function FishFastPathSubView({
                 nowMs={nowMs}
                 checked={checkedSet.has(fish.id)}
                 ownedFolkloreIds={ownedFolkloreIds}
+                copyChannel={copyChannel}
                 onToggle={onToggleItem}
                 onCopyText={onCopyText}
                 preferredSpotId={spId}

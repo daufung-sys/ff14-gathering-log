@@ -1,5 +1,5 @@
-import { BookOpen, Clock, Download, Fish, Leaf, Pickaxe, Volume2, VolumeX, CheckCircle2 } from 'lucide-react';
-import type { GatheringJob, JobTargetMeta } from '../types';
+import { BookOpen, Clock, Download, Fish, HelpCircle, Leaf, Pickaxe, Users, Volume2, VolumeX, CheckCircle2 } from 'lucide-react';
+import type { CopyChannel, GatheringJob, JobTargetMeta } from '../types';
 import type { EorzeaTime } from '../utils/eorzeaTime';
 
 interface HeaderDashboardProps {
@@ -15,9 +15,15 @@ interface HeaderDashboardProps {
   ownedFolkloreCount: number;
   totalFolkloreCount: number;
   soundEnabled: boolean;
+  copyChannel: CopyChannel;
+  friendLoadedName: string | null;
+  needsBackupReminder: boolean;
   focusedJob: 'ALL' | GatheringJob;
   onToggleSound: () => void;
+  onChangeCopyChannel: (ch: CopyChannel) => void;
   onOpenFolklore: () => void;
+  onOpenFriendCompare: () => void;
+  onOpenHelp: () => void;
   onOpenBackup: () => void;
   onSelectJobCard: (job: GatheringJob) => void;
 }
@@ -35,9 +41,15 @@ export function HeaderDashboard({
   ownedFolkloreCount,
   totalFolkloreCount,
   soundEnabled,
+  copyChannel,
+  friendLoadedName,
+  needsBackupReminder,
   focusedJob,
   onToggleSound,
+  onChangeCopyChannel,
   onOpenFolklore,
+  onOpenFriendCompare,
+  onOpenHelp,
   onOpenBackup,
   onSelectJobCard,
 }: HeaderDashboardProps) {
@@ -104,6 +116,33 @@ export function HeaderDashboard({
               </div>
             </div>
 
+            {/* Copy Macro Channel Switcher */}
+            <div
+              className="inline-flex overflow-hidden rounded-lg border text-xs"
+              style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-surface)' }}
+              title="切換複製座標時的遊戲頻道巨集"
+            >
+              {(['/e', '/p', '/fc'] as const).map((ch) => {
+                const active = copyChannel === ch;
+                return (
+                  <button
+                    key={ch}
+                    type="button"
+                    aria-pressed={active}
+                    onClick={() => onChangeCopyChannel(ch)}
+                    className="cursor-pointer px-2.5 py-2 font-mono font-semibold transition-colors"
+                    style={{
+                      backgroundColor: active ? 'var(--accent-gold-dim)' : 'transparent',
+                      color: active ? 'var(--accent-gold)' : 'var(--text-muted)',
+                    }}
+                    title={ch === '/e' ? '默認頻道 (/e 僅自己見)' : ch === '/p' ? '小隊頻道 (/p)' : '部隊頻道 (/fc)'}
+                  >
+                    {ch}
+                  </button>
+                );
+              })}
+            </div>
+
             <button
               type="button"
               className="btn-surface"
@@ -119,6 +158,25 @@ export function HeaderDashboard({
               <span className="hidden sm:inline">{soundEnabled ? '音效開' : '靜音'}</span>
             </button>
 
+            <button
+              type="button"
+              className="btn-surface"
+              onClick={onOpenFriendCompare}
+              style={
+                friendLoadedName
+                  ? {
+                      borderColor: 'rgba(56, 189, 248, 0.5)',
+                      backgroundColor: 'var(--accent-sky-dim)',
+                      color: 'var(--accent-sky)',
+                    }
+                  : undefined
+              }
+              title="分享進度連結或對比好友進度"
+            >
+              <Users className="h-4 w-4" />
+              <span className="hidden sm:inline">{friendLoadedName ? `對比中` : '好友對比'}</span>
+            </button>
+
             <button type="button" className="btn-surface btn-gold" onClick={onOpenFolklore}>
               <BookOpen className="h-4 w-4" />
               <span>傳承錄</span>
@@ -127,9 +185,31 @@ export function HeaderDashboard({
               </span>
             </button>
 
-            <button type="button" className="btn-surface" onClick={onOpenBackup}>
+            <button
+              type="button"
+              className="btn-surface relative"
+              onClick={onOpenBackup}
+              title={needsBackupReminder ? '超過 7 天未備份，建議下載 .json 備份檔' : '進度備份 / 匯入 / 重置'}
+            >
               <Download className="h-4 w-4" />
               <span className="hidden sm:inline">備份 / 匯入</span>
+              {needsBackupReminder && (
+                <span
+                  className="absolute -top-1 -right-1 h-2.5 w-2.5 rounded-full ring-2 ring-[#0b0f17]"
+                  style={{ backgroundColor: 'var(--accent-amber)' }}
+                  aria-label="建議備份提醒"
+                />
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="btn-surface px-2.5"
+              onClick={onOpenHelp}
+              title="使用說明與組隊小技巧"
+              aria-label="使用說明"
+            >
+              <HelpCircle className="h-4 w-4" />
             </button>
           </div>
         </div>
