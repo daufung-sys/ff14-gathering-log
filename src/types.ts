@@ -97,7 +97,7 @@ export interface GatheringDataset {
   folkloreBooks: FolkloreBookRecord[];
 }
 
-export type ActiveTab = 'notebook' | 'zones' | 'radar' | 'fastpath' | 'fishing';
+export type ActiveTab = 'notebook' | 'zones' | 'radar' | 'fastpath';
 
 export interface FishSourceInfo {
   spotId: number;
@@ -175,6 +175,8 @@ export interface FishingDataset {
 }
 
 export type ItemKindFilter = 'NORMAL' | 'HIDDEN' | 'TIMED' | 'FOLKLORE' | 'EPHEMERAL';
+export type FishKindFilter = 'rod' | 'spear' | 'ocean';
+export type FishCondFilter = 'CONSTANT' | 'TIMED' | 'WEATHER' | 'FOLKLORE';
 
 export interface FilterState {
   search: string;
@@ -182,6 +184,8 @@ export interface FilterState {
   status: 'ALL' | 'UNCHECKED' | 'CHECKED';
   expansions: number[];
   kinds: ItemKindFilter[];
+  fishKinds: FishKindFilter[];
+  fishConds: FishCondFilter[];
   achievementOnly: boolean;
 }
 

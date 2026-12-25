@@ -1,19 +1,32 @@
 import { useEffect, useMemo, useState } from 'react';
-import { BookOpen, CheckCircle2, ChevronDown, ChevronUp, Clock, EyeOff, Leaf, Pickaxe, Sparkles, Trophy } from 'lucide-react';
-import type { CopyChannel, FolkloreBookRecord, GatheringItemRecord, JobTargetMeta } from '../types';
+import { BookOpen, CheckCircle2, ChevronDown, ChevronUp, Clock, EyeOff, Fish, Leaf, Pickaxe, Sparkles, Trophy } from 'lucide-react';
+import type {
+  CopyChannel,
+  FishingDataset,
+  FishingSpotRecord,
+  FolkloreBookRecord,
+  GatheringItemRecord,
+  GatheringJob,
+  JobTargetMeta,
+} from '../types';
 import { ItemRow } from './ItemRow';
+import { FishFastPathSubView } from './FishingView';
 
 interface FastPathViewProps {
   items: GatheringItemRecord[];
   folkloreBooks: FolkloreBookRecord[];
   targets: Record<'MIN' | 'BTN', JobTargetMeta>;
+  fishingDataset: FishingDataset;
+  spotById: Map<number, FishingSpotRecord>;
+  nowMs: number;
+  fshCount: number;
   checkedSet: Set<number>;
   ownedFolkloreIds: Set<number>;
   copyChannel?: CopyChannel;
   friendUncheckedOnlySet?: Set<number> | null;
   sharedItemCredit?: Record<string, 'MIN' | 'BTN'>;
-  forcedJob?: 'MIN' | 'BTN' | null;
-  onSelectJob?: (job: 'MIN' | 'BTN') => void;
+  forcedJob?: GatheringJob | null;
+  onSelectJob?: (job: GatheringJob) => void;
   onToggleItem: (id: number, sourceJob?: 'MIN' | 'BTN') => void;
   onToggleFolkloreBook: (bookId: number) => void;
   onSetSharedItemCredit?: (id: number, job: 'MIN' | 'BTN') => void;
@@ -24,6 +37,10 @@ export function FastPathView({
   items,
   folkloreBooks,
   targets,
+  fishingDataset,
+  spotById,
+  nowMs,
+  fshCount,
   checkedSet,
   ownedFolkloreIds,
   copyChannel = '/e',
@@ -36,14 +53,14 @@ export function FastPathView({
   onSetSharedItemCredit,
   onCopyText,
 }: FastPathViewProps) {
-  const [selectedJob, setSelectedJob] = useState<'MIN' | 'BTN'>(forcedJob ?? 'MIN');
+  const [selectedJob, setSelectedJob] = useState<GatheringJob>(forcedJob ?? 'MIN');
   const [openTier, setOpenTier] = useState<Record<number, boolean>>({ 1: true, 2: true, 3: false, 4: false });
 
   useEffect(() => {
     if (forcedJob) setSelectedJob(forcedJob);
   }, [forcedJob]);
 
-  const job: 'MIN' | 'BTN' = selectedJob;
+  const job: 'MIN' | 'BTN' = selectedJob === 'BTN' ? 'BTN' : 'MIN';
   const meta = targets[job];
 
   const jobItems = useMemo(
@@ -59,9 +76,10 @@ export function FastPathView({
     [items, job, checkedSet, sharedItemCredit]
   );
 
-  const checkedCount = jobItems.filter(
-    (it) => checkedSet.has(it.id) && (!it.isShared || sharedItemCredit?.[String(it.id)] === job)
-  ).length;
+  const isCountedForJob = (it: GatheringItemRecord) =>
+    checkedSet.has(it.id) && (!it.isShared || sharedItemCredit?.[String(it.id)] === job);
+
+  const checkedCount = jobItems.filter(isCountedForJob).length;
   const gapVII = Math.max(0, meta.vii - checkedCount);
 
   const tiers = useMemo(() => {
@@ -108,10 +126,24 @@ export function FastPathView({
     <div className="space-y-4">
       {/* Job switcher */}
       <div className="flex flex-wrap items-center gap-2">
-        {(['MIN', 'BTN'] as const).map((j) => {
-          const active = job === j;
-          const accent = j === 'MIN' ? 'var(--accent-gold)' : 'var(--accent-emerald)';
-          const accentDim = j === 'MIN' ? 'var(--accent-gold-dim)' : 'var(--accent-emerald-dim)';
+        {(['MIN', 'BTN', 'FSH'] as const).map((j) => {
+          const active = selectedJob === j;
+          const accent =
+            j === 'MIN'
+              ? 'var(--accent-gold)'
+              : j === 'BTN'
+                ? 'var(--accent-emerald)'
+                : 'var(--accent-sky)';
+          const accentDim =
+            j === 'MIN'
+              ? 'var(--accent-gold-dim)'
+              : j === 'BTN'
+                ? 'var(--accent-emerald-dim)'
+                : 'var(--accent-sky-dim)';
+          const label =
+            j === 'FSH'
+              ? `${fishingDataset.meta.targets.labelVII}（目標 ${fishingDataset.meta.targets.vii}）`
+              : `${targets[j].labelVII}（目標 ${targets[j].vii}）`;
           return (
             <button
               key={j}
@@ -127,13 +159,35 @@ export function FastPathView({
                 color: active ? accent : 'var(--text-secondary)',
               }}
             >
-              {j === 'MIN' ? <Pickaxe className="h-4 w-4" /> : <Leaf className="h-4 w-4" />}
-              {targets[j].labelVII}（目標 {targets[j].vii}）
+              {j === 'MIN' ? (
+                <Pickaxe className="h-4 w-4" />
+              ) : j === 'BTN' ? (
+                <Leaf className="h-4 w-4" />
+              ) : (
+                <Fish className="h-4 w-4" />
+              )}
+              {label}
             </button>
           );
         })}
       </div>
 
+      {selectedJob === 'FSH' ? (
+        <FishFastPathSubView
+          dataset={fishingDataset}
+          spotById={spotById}
+          nowMs={nowMs}
+          fshCount={fshCount}
+          checkedSet={checkedSet}
+          ownedFolkloreIds={ownedFolkloreIds}
+          copyChannel={copyChannel}
+          friendUncheckedOnlySet={friendUncheckedOnlySet}
+          onToggleItem={(id) => onToggleItem(id)}
+          onToggleFolkloreBook={onToggleFolkloreBook}
+          onCopyText={onCopyText}
+        />
+      ) : (
+      <>
       {/* Recommendation Summary */}
       <div
         className="ff-card p-4"
@@ -180,10 +234,10 @@ export function FastPathView({
           </div>
 
           <div className="tabular-nums text-right text-xs" style={{ color: 'var(--text-muted)' }}>
-            <div>T1 普通：{tiers.t1.length - t1u.length}/{tiers.t1.length}</div>
-            <div>T2 隱藏：{tiers.t2.length - t2u.length}/{tiers.t2.length}</div>
-            <div>T3 免書限時：{tiers.t3.length - t3u.length}/{tiers.t3.length}</div>
-            <div>T4 傳承錄：{tiers.t4.length - t4u.length}/{tiers.t4.length}</div>
+            <div>T1 普通：{tiers.t1.filter(isCountedForJob).length}/{tiers.t1.length}</div>
+            <div>T2 隱藏：{tiers.t2.filter(isCountedForJob).length}/{tiers.t2.length}</div>
+            <div>T3 免書限時：{tiers.t3.filter(isCountedForJob).length}/{tiers.t3.length}</div>
+            <div>T4 傳承錄：{tiers.t4.filter(isCountedForJob).length}/{tiers.t4.length}</div>
           </div>
         </div>
       </div>
@@ -347,6 +401,8 @@ export function FastPathView({
           </div>
         )}
       </section>
+      </>
+      )}
     </div>
   );
 }

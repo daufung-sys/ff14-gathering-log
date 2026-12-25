@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, ChevronDown, ChevronUp, Search, SlidersHorizontal, X } from 'lucide-react';
-import type { FilterState, ItemKindFilter } from '../types';
+import type { FilterState, FishCondFilter, FishKindFilter, ItemKindFilter } from '../types';
 
 interface FilterBarProps {
   filters: FilterState;
@@ -9,6 +9,9 @@ interface FilterBarProps {
   hideJob?: boolean;
   hideKind?: boolean;
   hideStatus?: boolean;
+  isFishingMode?: boolean;
+  showFishFilters?: boolean;
+  showFishConds?: boolean;
 }
 
 const EXPANSIONS: Array<{ value: number; label: string }> = [
@@ -28,6 +31,19 @@ const KINDS: Array<{ value: ItemKindFilter; label: string }> = [
   { value: 'EPHEMERAL', label: '限時精選' },
 ];
 
+const FISH_KINDS: Array<{ value: FishKindFilter; label: string }> = [
+  { value: 'rod', label: '一般釣魚' },
+  { value: 'spear', label: '刺魚' },
+  { value: 'ocean', label: '出海垂釣' },
+];
+
+const FISH_CONDS: Array<{ value: FishCondFilter; label: string }> = [
+  { value: 'CONSTANT', label: '常駐無限制' },
+  { value: 'TIMED', label: '限時' },
+  { value: 'WEATHER', label: '需天氣' },
+  { value: 'FOLKLORE', label: '需傳承錄' },
+];
+
 export function FilterBar({
   filters,
   onChange,
@@ -35,11 +51,16 @@ export function FilterBar({
   hideJob = false,
   hideKind = false,
   hideStatus = false,
+  isFishingMode = false,
+  showFishFilters = false,
+  showFishConds = false,
 }: FilterBarProps) {
   const [filtersOpen, setFiltersOpen] = useState(true);
   const activeFilterCount =
     filters.expansions.length +
-    (hideKind ? 0 : filters.kinds.length) +
+    (!hideKind && !isFishingMode ? filters.kinds.length : 0) +
+    (showFishFilters ? filters.fishKinds.length : 0) +
+    (showFishConds ? filters.fishConds.length : 0) +
     (!hideJob && filters.job !== 'ALL' ? 1 : 0) +
     (!hideStatus && filters.status !== 'ALL' ? 1 : 0);
 
@@ -57,6 +78,20 @@ export function FilterBar({
     onChange({ kinds: next });
   };
 
+  const toggleFishKind = (val: FishKindFilter) => {
+    const next = filters.fishKinds.includes(val)
+      ? filters.fishKinds.filter((v) => v !== val)
+      : [...filters.fishKinds, val];
+    onChange({ fishKinds: next });
+  };
+
+  const toggleFishCond = (val: FishCondFilter) => {
+    const next = filters.fishConds.includes(val)
+      ? filters.fishConds.filter((v) => v !== val)
+      : [...filters.fishConds, val];
+    onChange({ fishConds: next });
+  };
+
   return (
     <div className="ff-card mb-4 flex flex-col gap-3 p-3">
       <div className="flex flex-wrap items-center gap-2.5">
@@ -70,7 +105,11 @@ export function FilterBar({
             type="search"
             value={filters.search}
             onChange={(e) => onChange({ search: e.target.value })}
-            placeholder="搜尋繁中 / 英文 / 日文 / 地圖 / 傳送點..."
+            placeholder={
+              isFishingMode
+                ? '搜尋魚名（繁中/英/日）/ 釣場 / 地圖 / 魚餌...'
+                : '搜尋素材 / 魚名 / 釣場 / 地圖 / 傳送點 / 魚餌...'
+            }
             className="w-full rounded-lg border py-2 pr-9 pl-9 text-sm outline-none focus:border-[var(--accent-gold)]"
             style={{
               backgroundColor: 'var(--bg-canvas)',
@@ -92,22 +131,24 @@ export function FilterBar({
         </div>
 
         {/* Achievement Only Toggle */}
-        <label
-          className="ff-check-label ff-check-label-text rounded-lg border px-2.5 text-xs font-medium"
-          style={{
-            borderColor: filters.achievementOnly ? 'rgba(52, 211, 153, 0.4)' : 'var(--border-subtle)',
-            backgroundColor: filters.achievementOnly ? 'var(--accent-emerald-dim)' : 'var(--bg-canvas)',
-            color: filters.achievementOnly ? 'var(--accent-emerald)' : 'var(--text-secondary)',
-          }}
-        >
-          <input
-            type="checkbox"
-            className="ff-checkbox"
-            checked={filters.achievementOnly}
-            onChange={(e) => onChange({ achievementOnly: e.target.checked })}
-          />
-          <span>僅計入成就素材</span>
-        </label>
+        {!isFishingMode && (
+          <label
+            className="ff-check-label ff-check-label-text rounded-lg border px-2.5 text-xs font-medium"
+            style={{
+              borderColor: filters.achievementOnly ? 'rgba(52, 211, 153, 0.4)' : 'var(--border-subtle)',
+              backgroundColor: filters.achievementOnly ? 'var(--accent-emerald-dim)' : 'var(--bg-canvas)',
+              color: filters.achievementOnly ? 'var(--accent-emerald)' : 'var(--text-secondary)',
+            }}
+          >
+            <input
+              type="checkbox"
+              className="ff-checkbox"
+              checked={filters.achievementOnly}
+              onChange={(e) => onChange({ achievementOnly: e.target.checked })}
+            />
+            <span>僅計入成就素材</span>
+          </label>
+        )}
 
         <button
           type="button"
@@ -139,11 +180,12 @@ export function FilterBar({
           {!hideJob && (
             <SegmentedPills
               label="職業"
-              value={filters.job === 'FSH' ? 'ALL' : filters.job}
+              value={filters.job}
               options={[
-                { value: 'ALL', label: '全部' },
+                { value: 'ALL', label: '全部三職' },
                 { value: 'MIN', label: '採掘師' },
                 { value: 'BTN', label: '園藝師' },
+                { value: 'FSH', label: '漁師' },
               ]}
               onSelect={(v) => onChange({ job: v })}
             />
@@ -155,8 +197,14 @@ export function FilterBar({
               value={filters.status}
               options={[
                 { value: 'ALL', label: '全部' },
-                { value: 'UNCHECKED', label: '未採集' },
-                { value: 'CHECKED', label: '已採集' },
+                {
+                  value: 'UNCHECKED',
+                  label: isFishingMode ? '未釣獲' : filters.job === 'ALL' ? '未完成' : '未採集',
+                },
+                {
+                  value: 'CHECKED',
+                  label: isFishingMode ? '已釣獲' : filters.job === 'ALL' ? '已完成' : '已採集',
+                },
               ]}
               onSelect={(v) => onChange({ status: v })}
             />
@@ -176,14 +224,40 @@ export function FilterBar({
           onClear={() => onChange({ expansions: [] })}
         />
 
-        {!hideKind && (
+        {!hideKind && !isFishingMode && (
           <MultiSelectPills
-            label="類型（可複選）"
+            label="礦草類型（可複選）"
             allLabel="全部類型"
             selected={filters.kinds}
             options={KINDS}
             onToggle={toggleKind}
             onClear={() => onChange({ kinds: [] })}
+          />
+        )}
+
+        {showFishFilters && (
+          <MultiSelectPills
+            label="魚類類型（可複選）"
+            allLabel="全部魚種"
+            selected={filters.fishKinds}
+            options={FISH_KINDS}
+            onToggle={toggleFishKind}
+            onClear={() => onChange({ fishKinds: [] })}
+            accent="var(--accent-sky)"
+            accentDim="var(--accent-sky-dim)"
+          />
+        )}
+
+        {showFishConds && (
+          <MultiSelectPills
+            label="釣魚條件（可複選）"
+            allLabel="全部條件"
+            selected={filters.fishConds}
+            options={FISH_CONDS}
+            onToggle={toggleFishCond}
+            onClear={() => onChange({ fishConds: [] })}
+            accent="var(--accent-sky)"
+            accentDim="var(--accent-sky-dim)"
           />
         )}
       </div>

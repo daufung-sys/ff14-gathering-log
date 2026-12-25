@@ -70,7 +70,7 @@ export function HelpModal({ open, onClose }: HelpModalProps) {
           <TipCard
             icon={<BookOpenCheck className="h-4 w-4" style={{ color: 'var(--accent-emerald)' }} />}
             title="1. 各自獨立存檔，初次同步超快"
-            body="本網站無須註冊登入，每位玩家的進度都會自動保存在自己瀏覽器（localStorage），互不影響。建議打開「筆記對照」或「釣魚筆記 → 釣場對照」，用右上角的「整頁全選 / 本釣場全選」一次同步舊進度。"
+            body="本網站無須註冊登入，每位玩家的進度都會自動保存在自己瀏覽器（localStorage），互不影響。建議打開「筆記對照」（含採掘／碎石／採伐／割草／釣魚・刺魚），用右上角的「整頁全選 / 本釣場全選」一次同步舊進度。"
           />
           <TipCard
             icon={<Copy className="h-4 w-4" style={{ color: 'var(--accent-gold)' }} />}

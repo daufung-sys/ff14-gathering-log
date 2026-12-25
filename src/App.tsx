@@ -1,11 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpenCheck, Clock, Fish, HelpCircle, Map as MapIcon, Sparkles, Users, X } from 'lucide-react';
+import { BookOpenCheck, Clock, HelpCircle, Map as MapIcon, Sparkles, Users, X } from 'lucide-react';
 import rawData from './data/gathering-data.json';
 import rawFishingData from './data/fishing-data.json';
-import type { ActiveTab, CopyChannel, FilterState, FishingDataset, FriendProgress, GatheringDataset, GatheringJob, UserProgressState } from './types';
+import type {
+  ActiveTab,
+  CopyChannel,
+  FilterState,
+  FishingDataset,
+  FishRecord,
+  FriendProgress,
+  GatheringDataset,
+  GatheringJob,
+  UserProgressState,
+} from './types';
 import { getEorzeaTime, getNodeWindowState } from './utils/eorzeaTime';
 import { createEmptyState, loadProgress, saveProgress } from './utils/storage';
 import { decodeShareCode } from './utils/shareCodec';
+import { getRegionForSpot } from './data/fishingRegions';
 import { playAlarmChime } from './utils/audio';
 import { HeaderDashboard } from './components/HeaderDashboard';
 import { FilterBar } from './components/FilterBar';
@@ -13,7 +24,6 @@ import { NotebookView } from './components/NotebookView';
 import { ZoneSweepView } from './components/ZoneSweepView';
 import { TimedRadarView } from './components/TimedRadarView';
 import { FastPathView } from './components/FastPathView';
-import { FishingView } from './components/FishingView';
 import { FolkloreModal } from './components/FolkloreModal';
 import { BackupModal } from './components/BackupModal';
 import { FriendCompareModal } from './components/FriendCompareModal';
@@ -35,18 +45,20 @@ const TABS: Array<{ id: ActiveTab; label: string; icon: React.ReactNode }> = [
   { id: 'zones', label: '掃圖路線', icon: <MapIcon className="h-4 w-4" /> },
   { id: 'radar', label: '限時雷達', icon: <Clock className="h-4 w-4" /> },
   { id: 'fastpath', label: '快速達標推薦', icon: <Sparkles className="h-4 w-4" /> },
-  { id: 'fishing', label: '釣魚筆記 (漁師)', icon: <Fish className="h-4 w-4" /> },
 ];
 
 export default function App() {
   const [progress, setProgress] = useState<UserProgressState>(() => loadProgress());
   const [activeTab, setActiveTab] = useState<ActiveTab>('notebook');
+  const [notebookSubType, setNotebookSubType] = useState<number>(0);
   const [filters, setFilters] = useState<FilterState>({
     search: '',
     job: 'ALL',
     status: 'ALL',
     expansions: [],
     kinds: [],
+    fishKinds: [],
+    fishConds: [],
     achievementOnly: true,
   });
 
@@ -101,6 +113,8 @@ export default function App() {
   }, [showToast]);
 
   const itemById = useMemo(() => new Map(dataset.items.map((it) => [it.id, it])), []);
+  const fishById = useMemo(() => new Map(fishingDataset.fishes.map((f) => [f.id, f])), []);
+  const spotById = useMemo(() => new Map(fishingDataset.spots.map((s) => [s.id, s])), []);
   const sharedCountableItems = useMemo(
     () => dataset.items.filter((it) => it.isShared && it.countsForAchievement),
     []
@@ -116,18 +130,46 @@ export default function App() {
 
   const et = useMemo(() => getEorzeaTime(nowMs), [nowMs]);
 
-  // Fire alarm chimes when alarmed nodes are 60s before spawn or just spawned (deduped per cycle)
+  // Fire alarm chimes when alarmed gathering nodes or fish windows are 60s before spawn or just spawned (deduped per cycle)
   useEffect(() => {
     if (progress.alarmNodeKeys.length === 0) return;
 
+    const dayBucket = Math.floor(nowMs / (175 * 24 * 1000));
+
     for (const key of progress.alarmNodeKeys) {
+      if (key.startsWith('fish:')) {
+        const [, fishIdStr, spotIdStr] = key.split(':');
+        const fish = fishById.get(Number(fishIdStr));
+        const spotId = Number(spotIdStr);
+        const src = fish?.sources.find((s) => s.spotId === spotId && s.spawn !== undefined && s.durationHours);
+        const spot = spotById.get(spotId);
+        if (!fish || !src || src.spawn === undefined || !src.durationHours || !spot || checkedSet.has(fish.id)) continue;
+
+        const win = getNodeWindowState([src.spawn], src.durationHours * 60, nowMs);
+        if (!win.isActive && win.secondsUntilNext <= 60 && win.secondsUntilNext > 50) {
+          const dedup = `soon:${key}:${win.nextSpawnHour}:${dayBucket}`;
+          if (!firedAlarmKeysRef.current.has(dedup)) {
+            firedAlarmKeysRef.current.add(dedup);
+            if (progress.soundEnabled) playAlarmChime('soon');
+            showToast(`提醒：${fish.nameTw} 將於 1 分鐘後於 ${spot.zoneNameTw}・${spot.nameTw} 開放！`, 'info');
+          }
+        } else if (win.isActive && win.progressPct < 5) {
+          const dedup = `spawn:${key}:${win.activeSpawnHour}:${dayBucket}`;
+          if (!firedAlarmKeysRef.current.has(dedup)) {
+            firedAlarmKeysRef.current.add(dedup);
+            if (progress.soundEnabled) playAlarmChime('spawn');
+            showToast(`開放中：${fish.nameTw}（${spot.zoneNameTw}・${spot.nameTw} ${spot.x}, ${spot.y}）`, 'info');
+          }
+        }
+        continue;
+      }
+
       const [itemIdStr, nodeId] = key.split(':');
       const item = itemById.get(Number(itemIdStr));
       const node = item?.nodes.find((n) => n.nodeId === nodeId);
       if (!item || !node || !node.spawns.length || checkedSet.has(item.id)) continue;
 
       const win = getNodeWindowState(node.spawns, node.duration, nowMs);
-      const dayBucket = Math.floor(nowMs / (175 * 24 * 1000));
 
       if (!win.isActive && win.secondsUntilNext <= 60 && win.secondsUntilNext > 50) {
         const dedup = `soon:${key}:${win.nextSpawnHour}:${dayBucket}`;
@@ -145,7 +187,7 @@ export default function App() {
         }
       }
     }
-  }, [nowMs, progress.alarmNodeKeys, progress.soundEnabled, itemById, checkedSet, showToast]);
+  }, [nowMs, progress.alarmNodeKeys, progress.soundEnabled, itemById, fishById, spotById, checkedSet, showToast]);
 
   // Achievement counters (official client markable rules; dual-job items count only toward first-gather job)
   const stats = useMemo(() => {
@@ -191,17 +233,25 @@ export default function App() {
     };
   }, [checkedSet, sharedItemCredit]);
 
+  const friendUncheckedOnlySet = coopBothUncheckedOnly && friend ? friend.checkedSet : null;
+  const showFishConds =
+    (activeTab === 'notebook' && notebookSubType === 4) ||
+    (activeTab === 'zones' && filters.job === 'FSH');
+
   // Global filtered items (used by ZoneSweep & TimedRadar)
   const filteredItems = useMemo(() => {
+    if (filters.job === 'FSH') return [];
     const q = filters.search.trim().toLowerCase();
     return dataset.items.filter((it) => {
       if (filters.achievementOnly && !it.countsForAchievement) return false;
       if (coopBothUncheckedOnly && friend && (checkedSet.has(it.id) || friend.checkedSet.has(it.id))) return false;
       if (filters.job !== 'ALL' && !it.jobs.includes(filters.job)) return false;
-      if (filters.status === 'CHECKED' && !checkedSet.has(it.id)) return false;
-      if (filters.status === 'UNCHECKED' && checkedSet.has(it.id)) return false;
+      if (activeTab !== 'radar') {
+        if (filters.status === 'CHECKED' && !checkedSet.has(it.id)) return false;
+        if (filters.status === 'UNCHECKED' && checkedSet.has(it.id)) return false;
+      }
       if (filters.expansions.length > 0 && !filters.expansions.includes(it.expansion)) return false;
-      if (filters.kinds.length > 0) {
+      if (activeTab !== 'radar' && filters.kinds.length > 0) {
         const matchesKind = filters.kinds.some((k) => {
           if (k === 'NORMAL') return it.tier === 1;
           if (k === 'HIDDEN') return it.isHidden;
@@ -220,7 +270,74 @@ export default function App() {
       }
       return true;
     });
-  }, [filters, checkedSet, coopBothUncheckedOnly, friend]);
+  }, [filters, activeTab, checkedSet, coopBothUncheckedOnly, friend]);
+
+  const fishMatchesFilters = useCallback(
+    (f: FishRecord): boolean => {
+      if (friendUncheckedOnlySet && (checkedSet.has(f.id) || friendUncheckedOnlySet.has(f.id))) return false;
+      if (filters.fishKinds.length > 0) {
+        const ok = filters.fishKinds.some((k) => {
+          if (k === 'spear') return f.kind === 'spear';
+          if (k === 'ocean') return f.isOcean;
+          return f.kind === 'rod' && !f.isOcean;
+        });
+        if (!ok) return false;
+      }
+      if (filters.expansions.length > 0 && !filters.expansions.includes(f.expansion)) return false;
+      if (activeTab !== 'radar') {
+        if (filters.status === 'CHECKED' && !checkedSet.has(f.id)) return false;
+        if (filters.status === 'UNCHECKED' && checkedSet.has(f.id)) return false;
+      }
+      if (showFishConds && filters.fishConds.length > 0) {
+        const ok = filters.fishConds.some((c) => {
+          if (c === 'CONSTANT') return f.tier === 1;
+          if (c === 'TIMED') return f.isTimed;
+          if (c === 'WEATHER') return f.hasWeather;
+          if (c === 'FOLKLORE') return f.isFolklore;
+          return false;
+        });
+        if (!ok) return false;
+      }
+      const q = filters.search.trim().toLowerCase();
+      if (q) {
+        const baitsText = f.sources
+          .map((s) => (s.baitId ? fishingDataset.baits[s.baitId]?.nameTw ?? '' : ''))
+          .join(' ');
+        const spotsText = f.spotIds
+          .map((sid) => {
+            const sp = spotById.get(sid);
+            if (!sp) return '';
+            return `${getRegionForSpot(sp).regionName} ${sp.zoneNameTw} ${sp.nameTw} ${sp.aetheryteTw ?? ''}`;
+          })
+          .join(' ');
+        const hay = `${f.nameTw} ${f.nameEn} ${f.nameJa} ${f.folkloreBookNameTw ?? ''} ${baitsText} ${spotsText}`.toLowerCase();
+        if (!hay.includes(q)) return false;
+      }
+      return true;
+    },
+    [
+      friendUncheckedOnlySet,
+      checkedSet,
+      filters.fishKinds,
+      filters.expansions,
+      filters.status,
+      filters.fishConds,
+      filters.search,
+      activeTab,
+      showFishConds,
+      spotById,
+    ]
+  );
+
+  const notebookFishCount = useMemo(
+    () => fishingDataset.fishes.filter(fishMatchesFilters).length,
+    [fishMatchesFilters]
+  );
+
+  const filteredFishes = useMemo(() => {
+    if (filters.job === 'MIN' || filters.job === 'BTN') return [];
+    return fishingDataset.fishes.filter(fishMatchesFilters);
+  }, [filters.job, fishMatchesFilters]);
 
   const handleToggleItem = useCallback(
     (id: number, sourceJob?: 'MIN' | 'BTN') => {
@@ -346,12 +463,14 @@ export default function App() {
     [showToast]
   );
 
+  // Keep NotebookView subtype synchronized whenever filters.job changes from any control
+  useEffect(() => {
+    if (filters.job === 'MIN') setNotebookSubType((cur) => (cur === 0 || cur === 1 ? cur : 0));
+    else if (filters.job === 'BTN') setNotebookSubType((cur) => (cur === 2 || cur === 3 ? cur : 2));
+    else if (filters.job === 'FSH') setNotebookSubType(4);
+  }, [filters.job]);
+
   const handleSelectJobCard = useCallback((job: GatheringJob) => {
-    if (job === 'FSH') {
-      setActiveTab('fishing');
-      return;
-    }
-    setActiveTab((prev) => (prev === 'fishing' ? 'notebook' : prev));
     setFilters((prev) => ({
       ...prev,
       job: prev.job === job ? 'ALL' : job,
@@ -370,8 +489,6 @@ export default function App() {
     setActiveTab(nextTab);
     tabRefs.current[nextTab]?.focus();
   };
-
-  const friendUncheckedOnlySet = coopBothUncheckedOnly && friend ? friend.checkedSet : null;
 
   const notebookMatchCount = useMemo(() => {
     const q = filters.search.trim().toLowerCase();
@@ -406,9 +523,13 @@ export default function App() {
     showToast('已退出好友對比模式', 'info');
   }, [showToast]);
 
-  const forcedJob: 'MIN' | 'BTN' | null =
-    filters.job === 'MIN' || filters.job === 'BTN' ? filters.job : null;
-  const focusedJobForHeader: 'ALL' | GatheringJob = activeTab === 'fishing' ? 'FSH' : filters.job;
+  const forcedJob: GatheringJob | null = filters.job === 'ALL' ? null : filters.job;
+  const focusedJobForHeader: 'ALL' | GatheringJob = filters.job;
+  const radarMatchCount = useMemo(() => {
+    const gatherTimed = filteredItems.filter((it) => it.nodes.some((n) => n.spawns.length > 0)).length;
+    const fishTimed = filteredFishes.filter((f) => f.isTimed).length;
+    return gatherTimed + fishTimed;
+  }, [filteredItems, filteredFishes]);
 
   return (
     <div className="min-h-screen pb-14">
@@ -607,14 +728,31 @@ export default function App() {
         </div>
 
         {/* FilterBar (tailored per tab) */}
-        {activeTab !== 'fastpath' && activeTab !== 'fishing' && (
+        {activeTab !== 'fastpath' && (
           <FilterBar
             filters={filters}
             onChange={(patch) => setFilters((prev) => ({ ...prev, ...patch }))}
-            resultCount={activeTab === 'notebook' ? notebookMatchCount : filteredItems.length}
+            resultCount={
+              activeTab === 'notebook'
+                ? notebookSubType === 4
+                  ? notebookFishCount
+                  : notebookMatchCount
+                : activeTab === 'radar'
+                  ? radarMatchCount
+                  : filteredItems.length + filteredFishes.length
+            }
+            isFishingMode={
+              (activeTab === 'notebook' && notebookSubType === 4) ||
+              ((activeTab === 'zones' || activeTab === 'radar') && filters.job === 'FSH')
+            }
             hideJob={activeTab === 'notebook'}
-            hideKind={activeTab === 'notebook' || activeTab === 'radar'}
-            hideStatus={activeTab === 'notebook' || activeTab === 'radar'}
+            hideKind={activeTab === 'notebook' || activeTab === 'radar' || filters.job === 'FSH'}
+            hideStatus={(activeTab === 'notebook' && notebookSubType !== 4) || activeTab === 'radar'}
+            showFishFilters={
+              (activeTab === 'notebook' && notebookSubType === 4) ||
+              ((activeTab === 'zones' || activeTab === 'radar') && (filters.job === 'FSH' || filters.job === 'ALL'))
+            }
+            showFishConds={showFishConds}
           />
         )}
 
@@ -624,11 +762,19 @@ export default function App() {
             <NotebookView
               pages={dataset.pages}
               itemById={itemById}
+              fishingDataset={fishingDataset}
+              fishById={fishById}
+              spotById={spotById}
+              nowMs={nowMs}
+              subType={notebookSubType}
+              onChangeSubType={setNotebookSubType}
               checkedSet={checkedSet}
               ownedFolkloreIds={ownedFolkloreSet}
               achievementOnly={filters.achievementOnly}
               expansions={filters.expansions}
               search={filters.search}
+              fishKindFilters={filters.fishKinds}
+              fishMatchesFilters={fishMatchesFilters}
               copyChannel={copyChannel}
               friendUncheckedOnlySet={friendUncheckedOnlySet}
               sharedItemCredit={sharedItemCredit}
@@ -644,6 +790,10 @@ export default function App() {
           {activeTab === 'zones' && (
             <ZoneSweepView
               items={filteredItems}
+              filteredFishes={filteredFishes}
+              fishingDataset={fishingDataset}
+              spotById={spotById}
+              jobFilter={filters.job}
               nowMs={nowMs}
               checkedSet={checkedSet}
               ownedFolkloreIds={ownedFolkloreSet}
@@ -659,6 +809,9 @@ export default function App() {
           {activeTab === 'radar' && (
             <TimedRadarView
               items={filteredItems}
+              filteredFishes={filteredFishes}
+              fishingDataset={fishingDataset}
+              spotById={spotById}
               nowMs={nowMs}
               checkedSet={checkedSet}
               ownedFolkloreIds={ownedFolkloreSet}
@@ -678,6 +831,10 @@ export default function App() {
               items={dataset.items}
               folkloreBooks={dataset.folkloreBooks}
               targets={dataset.meta.targets}
+              fishingDataset={fishingDataset}
+              spotById={spotById}
+              nowMs={nowMs}
+              fshCount={stats.fshCount}
               checkedSet={checkedSet}
               ownedFolkloreIds={ownedFolkloreSet}
               copyChannel={copyChannel}
@@ -688,21 +845,6 @@ export default function App() {
               onToggleItem={handleToggleItem}
               onToggleFolkloreBook={handleToggleFolkloreBook}
               onSetSharedItemCredit={handleSetSharedItemCredit}
-              onCopyText={handleCopyText}
-            />
-          )}
-
-          {activeTab === 'fishing' && (
-            <FishingView
-              dataset={fishingDataset}
-              nowMs={nowMs}
-              checkedSet={checkedSet}
-              ownedFolkloreIds={ownedFolkloreSet}
-              copyChannel={copyChannel}
-              friendUncheckedOnlySet={friendUncheckedOnlySet}
-              onToggleItem={handleToggleItem}
-              onBulkSetItems={handleBulkSetItems}
-              onToggleFolkloreBook={handleToggleFolkloreBook}
               onCopyText={handleCopyText}
             />
           )}

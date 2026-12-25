@@ -1,32 +1,51 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { BookOpen, CheckCircle2, Leaf, Pickaxe } from 'lucide-react';
-import type { CopyChannel, GatheringItemRecord, NotebookPageRecord } from '../types';
+import { BookOpen, CheckCircle2, Fish, Leaf, Pickaxe } from 'lucide-react';
+import type {
+  CopyChannel,
+  FishingDataset,
+  FishingSpotRecord,
+  FishKindFilter,
+  FishRecord,
+  GatheringItemRecord,
+  GatheringJob,
+  NotebookPageRecord,
+} from '../types';
 import { ItemRow } from './ItemRow';
+import { SpotLogSubView } from './FishingView';
 
 interface NotebookViewProps {
   pages: NotebookPageRecord[];
   itemById: Map<number, GatheringItemRecord>;
+  fishingDataset: FishingDataset;
+  fishById: Map<number, FishRecord>;
+  spotById: Map<number, FishingSpotRecord>;
+  nowMs: number;
+  subType: number;
+  onChangeSubType: (subType: number) => void;
   checkedSet: Set<number>;
   ownedFolkloreIds: Set<number>;
   achievementOnly: boolean;
   expansions: number[];
   search: string;
+  fishKindFilters: FishKindFilter[];
+  fishMatchesFilters: (f: FishRecord) => boolean;
   copyChannel?: CopyChannel;
   friendUncheckedOnlySet?: Set<number> | null;
   sharedItemCredit?: Record<string, 'MIN' | 'BTN'>;
-  forcedJob?: 'MIN' | 'BTN' | null;
-  onSelectJob?: (job: 'MIN' | 'BTN') => void;
+  forcedJob?: GatheringJob | null;
+  onSelectJob?: (job: GatheringJob) => void;
   onToggleItem: (id: number, sourceJob?: 'MIN' | 'BTN') => void;
   onBulkSetItems: (ids: number[], checked: boolean, sourceJob?: 'MIN' | 'BTN') => void;
   onSetSharedItemCredit?: (id: number, job: 'MIN' | 'BTN') => void;
   onCopyText: (text: string, label: string) => void;
 }
 
-const SUBTYPES: Array<{ subType: number; job: 'MIN' | 'BTN'; label: string }> = [
+const SUBTYPES: Array<{ subType: number; job: GatheringJob; label: string }> = [
   { subType: 0, job: 'MIN', label: '採掘' },
   { subType: 1, job: 'MIN', label: '碎石' },
   { subType: 2, job: 'BTN', label: '採伐' },
   { subType: 3, job: 'BTN', label: '割草' },
+  { subType: 4, job: 'FSH', label: '釣魚・刺魚' },
 ];
 
 const LEVEL_BRACKET_STARTS = Array.from({ length: 20 }, (_, i) => i * 5 + 1);
@@ -34,11 +53,19 @@ const LEVEL_BRACKET_STARTS = Array.from({ length: 20 }, (_, i) => i * 5 + 1);
 export function NotebookView({
   pages,
   itemById,
+  fishingDataset,
+  fishById,
+  spotById,
+  nowMs,
+  subType,
+  onChangeSubType,
   checkedSet,
   ownedFolkloreIds,
   achievementOnly,
   expansions,
   search,
+  fishKindFilters,
+  fishMatchesFilters,
   copyChannel = '/e',
   friendUncheckedOnlySet = null,
   sharedItemCredit,
@@ -49,17 +76,8 @@ export function NotebookView({
   onSetSharedItemCredit,
   onCopyText,
 }: NotebookViewProps) {
-  const [subType, setSubType] = useState<number>(forcedJob === 'BTN' ? 2 : 0);
   const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
   const pageCheckRef = useRef<HTMLInputElement>(null);
-
-  useEffect(() => {
-    if (forcedJob === 'MIN') {
-      setSubType((cur) => (cur === 0 || cur === 1 ? cur : 0));
-    } else if (forcedJob === 'BTN') {
-      setSubType((cur) => (cur === 2 || cur === 3 ? cur : 2));
-    }
-  }, [forcedJob]);
 
   const query = search.trim().toLowerCase();
 
@@ -140,15 +158,24 @@ export function NotebookView({
         <div className="flex flex-wrap items-center gap-2">
           {SUBTYPES.map((st) => {
             const active = subType === st.subType;
-            const isMin = st.job === 'MIN';
-            const accent = isMin ? 'var(--accent-gold)' : 'var(--accent-emerald)';
-            const accentDim = isMin ? 'var(--accent-gold-dim)' : 'var(--accent-emerald-dim)';
+            const accent =
+              st.job === 'MIN'
+                ? 'var(--accent-gold)'
+                : st.job === 'BTN'
+                  ? 'var(--accent-emerald)'
+                  : 'var(--accent-sky)';
+            const accentDim =
+              st.job === 'MIN'
+                ? 'var(--accent-gold-dim)'
+                : st.job === 'BTN'
+                  ? 'var(--accent-emerald-dim)'
+                  : 'var(--accent-sky-dim)';
             return (
               <button
                 key={st.subType}
                 type="button"
                 onClick={() => {
-                  setSubType(st.subType);
+                  onChangeSubType(st.subType);
                   setSelectedPageId(null);
                   if (forcedJob && forcedJob !== st.job) onSelectJob?.(st.job);
                 }}
@@ -159,18 +186,42 @@ export function NotebookView({
                   color: active ? accent : 'var(--text-secondary)',
                 }}
               >
-                {isMin ? <Pickaxe className="h-4 w-4" /> : <Leaf className="h-4 w-4" />}
+                {st.job === 'MIN' ? (
+                  <Pickaxe className="h-4 w-4" />
+                ) : st.job === 'BTN' ? (
+                  <Leaf className="h-4 w-4" />
+                ) : (
+                  <Fish className="h-4 w-4" />
+                )}
                 {st.label}
               </button>
             );
           })}
         </div>
         <p className="text-xs" style={{ color: 'var(--text-muted)' }}>
-          與遊戲內採集筆記分頁順序一致・可使用左側快速切換與「整頁全選」同步進度
+          {subType === 4
+            ? `一般釣魚 ${fishingDataset.meta.counts.rod}（含出海 ${fishingDataset.meta.counts.ocean}）＋ 刺魚 ${fishingDataset.meta.counts.spear} ＝ 共 ${fishingDataset.meta.counts.total} 種`
+            : '與遊戲內採集筆記分頁順序一致・可使用左側快速切換與「整頁全選」同步進度'}
         </p>
       </div>
 
-      {query ? (
+      {subType === 4 ? (
+        <SpotLogSubView
+          dataset={fishingDataset}
+          fishById={fishById}
+          spotById={spotById}
+          nowMs={nowMs}
+          checkedSet={checkedSet}
+          ownedFolkloreIds={ownedFolkloreIds}
+          copyChannel={copyChannel}
+          query={query}
+          kindFilters={fishKindFilters}
+          fishMatchesFilters={fishMatchesFilters}
+          onToggleItem={(id) => onToggleItem(id)}
+          onBulkSetItems={(ids, checked) => onBulkSetItems(ids, checked)}
+          onCopyText={onCopyText}
+        />
+      ) : query ? (
         <section className="ff-card p-3 sm:p-4">
           <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b pb-3" style={{ borderColor: 'var(--border-subtle)' }}>
             <h2 className="text-base font-bold" style={{ color: 'var(--text-primary)' }}>
