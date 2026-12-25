@@ -1,0 +1,271 @@
+import { Check, Search, X } from 'lucide-react';
+import type { FilterState, ItemKindFilter } from '../types';
+
+interface FilterBarProps {
+  filters: FilterState;
+  onChange: (patch: Partial<FilterState>) => void;
+  resultCount: number;
+  hideJob?: boolean;
+  hideKind?: boolean;
+  hideStatus?: boolean;
+}
+
+const EXPANSIONS: Array<{ value: number; label: string }> = [
+  { value: 2, label: '2.0 新生' },
+  { value: 3, label: '3.0 蒼天' },
+  { value: 4, label: '4.0 紅蓮' },
+  { value: 5, label: '5.0 漆黑' },
+  { value: 6, label: '6.0 曉月' },
+  { value: 7, label: '7.0 黃金' },
+];
+
+const KINDS: Array<{ value: ItemKindFilter; label: string }> = [
+  { value: 'NORMAL', label: '普通' },
+  { value: 'HIDDEN', label: '隱藏' },
+  { value: 'TIMED', label: '限時' },
+  { value: 'FOLKLORE', label: '傳承錄' },
+  { value: 'EPHEMERAL', label: '限時精選' },
+];
+
+export function FilterBar({
+  filters,
+  onChange,
+  resultCount,
+  hideJob = false,
+  hideKind = false,
+  hideStatus = false,
+}: FilterBarProps) {
+  const toggleExpansion = (val: number) => {
+    const next = filters.expansions.includes(val)
+      ? filters.expansions.filter((v) => v !== val)
+      : [...filters.expansions, val];
+    onChange({ expansions: next });
+  };
+
+  const toggleKind = (val: ItemKindFilter) => {
+    const next = filters.kinds.includes(val)
+      ? filters.kinds.filter((v) => v !== val)
+      : [...filters.kinds, val];
+    onChange({ kinds: next });
+  };
+
+  return (
+    <div className="ff-card mb-4 flex flex-col gap-3 p-3">
+      <div className="flex flex-wrap items-center gap-2.5">
+        {/* Search */}
+        <div className="relative min-w-[210px] flex-1">
+          <Search
+            className="pointer-events-none absolute top-1/2 left-3 h-4 w-4 -translate-y-1/2"
+            style={{ color: 'var(--text-muted)' }}
+          />
+          <input
+            type="search"
+            value={filters.search}
+            onChange={(e) => onChange({ search: e.target.value })}
+            placeholder="搜尋繁中 / 英文 / 日文 / 地圖 / 傳送點..."
+            className="w-full rounded-lg border py-2 pr-9 pl-9 text-sm outline-none focus:border-[var(--accent-gold)]"
+            style={{
+              backgroundColor: 'var(--bg-canvas)',
+              borderColor: 'var(--border-subtle)',
+              color: 'var(--text-primary)',
+            }}
+          />
+          {filters.search && (
+            <button
+              type="button"
+              onClick={() => onChange({ search: '' })}
+              aria-label="清除搜尋"
+              className="absolute top-1/2 right-2.5 -translate-y-1/2 rounded p-0.5 hover:bg-[var(--bg-hover)]"
+              style={{ color: 'var(--text-muted)' }}
+            >
+              <X className="h-4 w-4" />
+            </button>
+          )}
+        </div>
+
+        {/* Achievement Only Toggle */}
+        <label
+          className="ff-check-label ff-check-label-text rounded-lg border px-2.5 text-xs font-medium"
+          style={{
+            borderColor: filters.achievementOnly ? 'rgba(52, 211, 153, 0.4)' : 'var(--border-subtle)',
+            backgroundColor: filters.achievementOnly ? 'var(--accent-emerald-dim)' : 'var(--bg-canvas)',
+            color: filters.achievementOnly ? 'var(--accent-emerald)' : 'var(--text-secondary)',
+          }}
+        >
+          <input
+            type="checkbox"
+            className="ff-checkbox"
+            checked={filters.achievementOnly}
+            onChange={(e) => onChange({ achievementOnly: e.target.checked })}
+          />
+          <span>僅計入成就素材</span>
+        </label>
+
+        <span className="tabular-nums text-xs" style={{ color: 'var(--text-muted)' }}>
+          符合 <strong style={{ color: 'var(--text-primary)' }}>{resultCount}</strong> 項
+        </span>
+      </div>
+
+      {/* Single-select pills (Job & Status) */}
+      {(!hideJob || !hideStatus) && (
+        <div className="flex flex-wrap items-center gap-3 text-xs">
+          {!hideJob && (
+            <SegmentedPills
+              label="職業"
+              value={filters.job === 'FSH' ? 'ALL' : filters.job}
+              options={[
+                { value: 'ALL', label: '全部' },
+                { value: 'MIN', label: '採掘師' },
+                { value: 'BTN', label: '園藝師' },
+              ]}
+              onSelect={(v) => onChange({ job: v })}
+            />
+          )}
+
+          {!hideStatus && (
+            <SegmentedPills
+              label="狀態"
+              value={filters.status}
+              options={[
+                { value: 'ALL', label: '全部' },
+                { value: 'UNCHECKED', label: '未採集' },
+                { value: 'CHECKED', label: '已採集' },
+              ]}
+              onSelect={(v) => onChange({ status: v })}
+            />
+          )}
+        </div>
+      )}
+
+      {/* Multi-select chips (Expansion & Kind) */}
+      <div className="flex flex-col gap-2 text-xs">
+        <MultiSelectPills
+          label="版本（可複選）"
+          allLabel="全版本"
+          selected={filters.expansions}
+          options={EXPANSIONS}
+          onToggle={toggleExpansion}
+          onClear={() => onChange({ expansions: [] })}
+        />
+
+        {!hideKind && (
+          <MultiSelectPills
+            label="類型（可複選）"
+            allLabel="全部類型"
+            selected={filters.kinds}
+            options={KINDS}
+            onToggle={toggleKind}
+            onClear={() => onChange({ kinds: [] })}
+          />
+        )}
+      </div>
+    </div>
+  );
+}
+
+function SegmentedPills<T extends string>({
+  label,
+  value,
+  options,
+  onSelect,
+}: {
+  label: string;
+  value: T;
+  options: Array<{ value: T; label: string }>;
+  onSelect: (val: T) => void;
+}) {
+  return (
+    <div className="inline-flex items-center gap-1.5">
+      <span style={{ color: 'var(--text-muted)' }}>{label}</span>
+      <div
+        className="inline-flex overflow-hidden rounded-md border"
+        style={{ borderColor: 'var(--border-subtle)', backgroundColor: 'var(--bg-canvas)' }}
+      >
+        {options.map((opt) => {
+          const active = opt.value === value;
+          return (
+            <button
+              key={opt.value}
+              type="button"
+              onClick={() => onSelect(opt.value)}
+              className="cursor-pointer px-2.5 py-1 text-xs font-medium transition-colors"
+              style={{
+                backgroundColor: active ? 'var(--accent-gold-dim)' : 'transparent',
+                color: active ? 'var(--accent-gold)' : 'var(--text-secondary)',
+              }}
+            >
+              {opt.label}
+            </button>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+export function MultiSelectPills<T extends string | number>({
+  label,
+  allLabel,
+  selected,
+  options,
+  onToggle,
+  onClear,
+  accent = 'var(--accent-gold)',
+  accentDim = 'var(--accent-gold-dim)',
+}: {
+  label: string;
+  allLabel: string;
+  selected: T[];
+  options: Array<{ value: T; label: string }>;
+  onToggle: (val: T) => void;
+  onClear: () => void;
+  accent?: string;
+  accentDim?: string;
+}) {
+  const isAll = selected.length === 0;
+  return (
+    <div className="flex flex-wrap items-center gap-1.5">
+      <span className="mr-0.5 shrink-0" style={{ color: 'var(--text-muted)' }}>
+        {label}
+        {!isAll && (
+          <span className="tabular-nums ml-1 font-semibold" style={{ color: accent }}>
+            ({selected.length})
+          </span>
+        )}
+      </span>
+      <button
+        type="button"
+        aria-pressed={isAll}
+        onClick={onClear}
+        className="cursor-pointer rounded-md border px-2 py-1 text-xs font-medium transition-colors"
+        style={{
+          borderColor: isAll ? accent : 'var(--border-subtle)',
+          backgroundColor: isAll ? accentDim : 'var(--bg-canvas)',
+          color: isAll ? accent : 'var(--text-secondary)',
+        }}
+      >
+        {allLabel}
+      </button>
+      {options.map((opt) => {
+        const active = selected.includes(opt.value);
+        return (
+          <button
+            key={String(opt.value)}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onToggle(opt.value)}
+            className="inline-flex cursor-pointer items-center gap-1 rounded-md border px-2 py-1 text-xs font-medium transition-colors"
+            style={{
+              borderColor: active ? accent : 'var(--border-subtle)',
+              backgroundColor: active ? accentDim : 'var(--bg-canvas)',
+              color: active ? accent : 'var(--text-secondary)',
+            }}
+          >
+            {active && <Check className="h-3 w-3 shrink-0" />}
+            <span>{opt.label}</span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
