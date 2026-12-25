@@ -19,6 +19,8 @@ interface ItemRowProps {
   item: GatheringItemRecord;
   checked: boolean;
   ownedFolkloreIds: Set<number>;
+  sharedCredit?: 'MIN' | 'BTN' | null;
+  onSetSharedCredit?: (id: number, job: 'MIN' | 'BTN') => void;
   onToggle: (id: number) => void;
   onCopyText: (text: string, label: string) => void;
   copyChannel?: CopyChannel;
@@ -77,6 +79,8 @@ export function ItemRow({
   item,
   checked,
   ownedFolkloreIds,
+  sharedCredit = null,
+  onSetSharedCredit,
   onToggle,
   onCopyText,
   copyChannel = '/e',
@@ -187,9 +191,58 @@ export function ItemRow({
               </span>
             )}
             {item.isShared && item.countsForAchievement && (
-              <span className="ff-badge" style={{ backgroundColor: 'var(--accent-emerald-dim)', color: 'var(--accent-emerald)' }}>
-                雙職共用・均計分
-              </span>
+              <>
+                <span
+                  className="ff-badge"
+                  style={{ backgroundColor: 'var(--accent-amber-dim)', color: 'var(--accent-amber)' }}
+                  title="遊戲內採掘與園藝筆記會同時打勾，但成就只計入第一次採集該項的職業"
+                >
+                  雙職共用・僅計首次職業
+                </span>
+                {checked && onSetSharedCredit && (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px]"
+                    style={{
+                      backgroundColor: 'var(--bg-canvas)',
+                      borderColor: !sharedCredit ? 'var(--accent-amber)' : 'var(--border-subtle)',
+                    }}
+                  >
+                    <span style={{ color: !sharedCredit ? 'var(--accent-amber)' : 'var(--text-muted)' }}>
+                      成就歸屬：
+                    </span>
+                    <button
+                      type="button"
+                      aria-pressed={sharedCredit === 'MIN'}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSetSharedCredit(item.id, 'MIN');
+                      }}
+                      className="cursor-pointer rounded px-1.5 py-0.5 font-semibold transition-colors"
+                      style={{
+                        backgroundColor: sharedCredit === 'MIN' ? 'var(--accent-gold-dim)' : 'transparent',
+                        color: sharedCredit === 'MIN' ? 'var(--accent-gold)' : 'var(--text-muted)',
+                      }}
+                    >
+                      採掘
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={sharedCredit === 'BTN'}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onSetSharedCredit(item.id, 'BTN');
+                      }}
+                      className="cursor-pointer rounded px-1.5 py-0.5 font-semibold transition-colors"
+                      style={{
+                        backgroundColor: sharedCredit === 'BTN' ? 'var(--accent-emerald-dim)' : 'transparent',
+                        color: sharedCredit === 'BTN' ? 'var(--accent-emerald)' : 'var(--text-muted)',
+                      }}
+                    >
+                      園藝
+                    </button>
+                  </span>
+                )}
+              </>
             )}
             {item.tier === 1 && item.countsForAchievement && (
               <span className="ff-badge" style={{ backgroundColor: 'rgba(148, 163, 184, 0.14)', color: 'var(--text-secondary)' }}>

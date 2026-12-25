@@ -11,10 +11,12 @@ interface FastPathViewProps {
   ownedFolkloreIds: Set<number>;
   copyChannel?: CopyChannel;
   friendUncheckedOnlySet?: Set<number> | null;
+  sharedItemCredit?: Record<string, 'MIN' | 'BTN'>;
   forcedJob?: 'MIN' | 'BTN' | null;
   onSelectJob?: (job: 'MIN' | 'BTN') => void;
-  onToggleItem: (id: number) => void;
+  onToggleItem: (id: number, sourceJob?: 'MIN' | 'BTN') => void;
   onToggleFolkloreBook: (bookId: number) => void;
+  onSetSharedItemCredit?: (id: number, job: 'MIN' | 'BTN') => void;
   onCopyText: (text: string, label: string) => void;
 }
 
@@ -26,10 +28,12 @@ export function FastPathView({
   ownedFolkloreIds,
   copyChannel = '/e',
   friendUncheckedOnlySet = null,
+  sharedItemCredit,
   forcedJob,
   onSelectJob,
   onToggleItem,
   onToggleFolkloreBook,
+  onSetSharedItemCredit,
   onCopyText,
 }: FastPathViewProps) {
   const [selectedJob, setSelectedJob] = useState<'MIN' | 'BTN'>(forcedJob ?? 'MIN');
@@ -43,11 +47,21 @@ export function FastPathView({
   const meta = targets[job];
 
   const jobItems = useMemo(
-    () => items.filter((it) => it.countsForAchievement && it.jobs.includes(job)),
-    [items, job]
+    () =>
+      items.filter((it) => {
+        if (!it.countsForAchievement || !it.jobs.includes(job)) return false;
+        if (it.isShared && checkedSet.has(it.id)) {
+          const credit = sharedItemCredit?.[String(it.id)];
+          if (credit && credit !== job) return false;
+        }
+        return true;
+      }),
+    [items, job, checkedSet, sharedItemCredit]
   );
 
-  const checkedCount = jobItems.filter((it) => checkedSet.has(it.id)).length;
+  const checkedCount = jobItems.filter(
+    (it) => checkedSet.has(it.id) && (!it.isShared || sharedItemCredit?.[String(it.id)] === job)
+  ).length;
   const gapVII = Math.max(0, meta.vii - checkedCount);
 
   const tiers = useMemo(() => {
@@ -188,8 +202,10 @@ export function FastPathView({
         onToggleOpen={() => setOpenTier((p) => ({ ...p, 1: !p[1] }))}
         checkedSet={checkedSet}
         ownedFolkloreIds={ownedFolkloreIds}
+        sharedItemCredit={sharedItemCredit}
+        onSetSharedItemCredit={onSetSharedItemCredit}
         copyChannel={copyChannel}
-        onToggleItem={onToggleItem}
+        onToggleItem={(id) => onToggleItem(id, job)}
         onCopyText={onCopyText}
       />
 
@@ -206,8 +222,10 @@ export function FastPathView({
         onToggleOpen={() => setOpenTier((p) => ({ ...p, 2: !p[2] }))}
         checkedSet={checkedSet}
         ownedFolkloreIds={ownedFolkloreIds}
+        sharedItemCredit={sharedItemCredit}
+        onSetSharedItemCredit={onSetSharedItemCredit}
         copyChannel={copyChannel}
-        onToggleItem={onToggleItem}
+        onToggleItem={(id) => onToggleItem(id, job)}
         onCopyText={onCopyText}
       />
 
@@ -224,8 +242,10 @@ export function FastPathView({
         onToggleOpen={() => setOpenTier((p) => ({ ...p, 3: !p[3] }))}
         checkedSet={checkedSet}
         ownedFolkloreIds={ownedFolkloreIds}
+        sharedItemCredit={sharedItemCredit}
+        onSetSharedItemCredit={onSetSharedItemCredit}
         copyChannel={copyChannel}
-        onToggleItem={onToggleItem}
+        onToggleItem={(id) => onToggleItem(id, job)}
         onCopyText={onCopyText}
       />
 
@@ -314,8 +334,10 @@ export function FastPathView({
                         item={item}
                         checked={checkedSet.has(item.id)}
                         ownedFolkloreIds={ownedFolkloreIds}
+                        sharedCredit={sharedItemCredit?.[String(item.id)] ?? null}
+                        onSetSharedCredit={onSetSharedItemCredit}
                         copyChannel={copyChannel}
-                        onToggle={onToggleItem}
+                        onToggle={(id) => onToggleItem(id, job)}
                         onCopyText={onCopyText}
                       />
                     ))}
@@ -341,6 +363,8 @@ function TierSection({
   onToggleOpen,
   checkedSet,
   ownedFolkloreIds,
+  sharedItemCredit,
+  onSetSharedItemCredit,
   copyChannel = '/e',
   onToggleItem,
   onCopyText,
@@ -357,6 +381,8 @@ function TierSection({
   onToggleOpen: () => void;
   checkedSet: Set<number>;
   ownedFolkloreIds: Set<number>;
+  sharedItemCredit?: Record<string, 'MIN' | 'BTN'>;
+  onSetSharedItemCredit?: (id: number, job: 'MIN' | 'BTN') => void;
   copyChannel?: CopyChannel;
   onToggleItem: (id: number) => void;
   onCopyText: (text: string, label: string) => void;
@@ -401,6 +427,8 @@ function TierSection({
                 item={item}
                 checked={checkedSet.has(item.id)}
                 ownedFolkloreIds={ownedFolkloreIds}
+                sharedCredit={sharedItemCredit?.[String(item.id)] ?? null}
+                onSetSharedCredit={onSetSharedItemCredit}
                 copyChannel={copyChannel}
                 onToggle={onToggleItem}
                 onCopyText={onCopyText}

@@ -9,9 +9,11 @@ interface ZoneSweepViewProps {
   nowMs: number;
   checkedSet: Set<number>;
   ownedFolkloreIds: Set<number>;
+  sharedItemCredit?: Record<string, 'MIN' | 'BTN'>;
   copyChannel?: CopyChannel;
   onToggleItem: (id: number) => void;
   onBulkSetItems: (ids: number[], checked: boolean) => void;
+  onSetSharedItemCredit?: (id: number, job: 'MIN' | 'BTN') => void;
   onCopyText: (text: string, label: string) => void;
 }
 
@@ -59,9 +61,11 @@ export function ZoneSweepView({
   nowMs,
   checkedSet,
   ownedFolkloreIds,
+  sharedItemCredit,
   copyChannel = '/e',
   onToggleItem,
   onBulkSetItems,
+  onSetSharedItemCredit,
   onCopyText,
 }: ZoneSweepViewProps) {
   const [sortMode, setSortMode] = useState<'expansion' | 'unchecked' | 'time'>('unchecked');
@@ -363,6 +367,8 @@ export function ZoneSweepView({
                         item={item}
                         checked={checkedSet.has(item.id)}
                         ownedFolkloreIds={ownedFolkloreIds}
+                        sharedCredit={sharedItemCredit?.[String(item.id)] ?? null}
+                        onSetSharedCredit={onSetSharedItemCredit}
                         copyChannel={copyChannel}
                         onToggle={onToggleItem}
                         onCopyText={onCopyText}

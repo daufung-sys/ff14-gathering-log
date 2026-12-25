@@ -11,9 +11,11 @@ interface TimedRadarViewProps {
   ownedFolkloreIds: Set<number>;
   alarmNodeKeys: Set<string>;
   jobFilter: 'ALL' | GatheringJob;
+  sharedItemCredit?: Record<string, 'MIN' | 'BTN'>;
   copyChannel?: CopyChannel;
-  onToggleItem: (id: number) => void;
+  onToggleItem: (id: number, sourceJob?: 'MIN' | 'BTN') => void;
   onToggleAlarm: (nodeKey: string) => void;
+  onSetSharedItemCredit?: (id: number, job: 'MIN' | 'BTN') => void;
   onCopyText: (text: string, label: string) => void;
 }
 
@@ -32,9 +34,11 @@ export function TimedRadarView({
   ownedFolkloreIds,
   alarmNodeKeys,
   jobFilter,
+  sharedItemCredit,
   copyChannel = '/e',
   onToggleItem,
   onToggleAlarm,
+  onSetSharedItemCredit,
   onCopyText,
 }: TimedRadarViewProps) {
   const [onlyUnchecked, setOnlyUnchecked] = useState(true);
@@ -143,6 +147,8 @@ export function TimedRadarView({
                 entry={entry}
                 checked={checkedSet.has(entry.item.id)}
                 alarmed={alarmNodeKeys.has(entry.key)}
+                sharedCredit={sharedItemCredit?.[String(entry.item.id)] ?? null}
+                onSetSharedCredit={onSetSharedItemCredit}
                 copyChannel={copyChannel}
                 onToggleItem={onToggleItem}
                 onToggleAlarm={onToggleAlarm}
@@ -177,6 +183,8 @@ export function TimedRadarView({
                 entry={entry}
                 checked={checkedSet.has(entry.item.id)}
                 alarmed={alarmNodeKeys.has(entry.key)}
+                sharedCredit={sharedItemCredit?.[String(entry.item.id)] ?? null}
+                onSetSharedCredit={onSetSharedItemCredit}
                 copyChannel={copyChannel}
                 onToggleItem={onToggleItem}
                 onToggleAlarm={onToggleAlarm}
@@ -200,6 +208,8 @@ function RadarCard({
   entry,
   checked,
   alarmed,
+  sharedCredit = null,
+  onSetSharedCredit,
   copyChannel = '/e',
   onToggleItem,
   onToggleAlarm,
@@ -209,8 +219,10 @@ function RadarCard({
   entry: TimedEntry;
   checked: boolean;
   alarmed: boolean;
+  sharedCredit?: 'MIN' | 'BTN' | null;
+  onSetSharedCredit?: (id: number, job: 'MIN' | 'BTN') => void;
   copyChannel?: CopyChannel;
-  onToggleItem: (id: number) => void;
+  onToggleItem: (id: number, sourceJob?: 'MIN' | 'BTN') => void;
   onToggleAlarm: (key: string) => void;
   onCopyText: (text: string, label: string) => void;
   deferred?: boolean;
@@ -233,7 +245,7 @@ function RadarCard({
             type="checkbox"
             className={`ff-checkbox ${isMin ? 'ff-checkbox--gold' : ''}`}
             checked={checked}
-            onChange={() => onToggleItem(item.id)}
+            onChange={() => onToggleItem(item.id, isMin ? 'MIN' : 'BTN')}
             aria-label={`${item.nameTw} ${checked ? '已採集' : '未採集'}`}
           />
         </label>
@@ -278,6 +290,60 @@ function RadarCard({
                 >
                   {isMin ? '採掘' : '園藝'}
                 </span>
+                {item.isShared && item.countsForAchievement && (
+                  <>
+                    <span
+                      className="ff-badge"
+                      style={{ backgroundColor: 'var(--accent-amber-dim)', color: 'var(--accent-amber)' }}
+                      title="遊戲內採掘與園藝筆記會同時打勾，但成就只計入第一次採集該項的職業"
+                    >
+                      雙職共用・僅計首次職業
+                    </span>
+                    {checked && onSetSharedCredit && (
+                      <span
+                        className="inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 text-[11px]"
+                        style={{
+                          backgroundColor: 'var(--bg-surface)',
+                          borderColor: !sharedCredit ? 'var(--accent-amber)' : 'var(--border-subtle)',
+                        }}
+                      >
+                        <span style={{ color: !sharedCredit ? 'var(--accent-amber)' : 'var(--text-muted)' }}>
+                          成就歸屬：
+                        </span>
+                        <button
+                          type="button"
+                          aria-pressed={sharedCredit === 'MIN'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSetSharedCredit(item.id, 'MIN');
+                          }}
+                          className="cursor-pointer rounded px-1.5 py-0.5 font-semibold transition-colors"
+                          style={{
+                            backgroundColor: sharedCredit === 'MIN' ? 'var(--accent-gold-dim)' : 'transparent',
+                            color: sharedCredit === 'MIN' ? 'var(--accent-gold)' : 'var(--text-muted)',
+                          }}
+                        >
+                          採掘
+                        </button>
+                        <button
+                          type="button"
+                          aria-pressed={sharedCredit === 'BTN'}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onSetSharedCredit(item.id, 'BTN');
+                          }}
+                          className="cursor-pointer rounded px-1.5 py-0.5 font-semibold transition-colors"
+                          style={{
+                            backgroundColor: sharedCredit === 'BTN' ? 'var(--accent-emerald-dim)' : 'transparent',
+                            color: sharedCredit === 'BTN' ? 'var(--accent-emerald)' : 'var(--text-muted)',
+                          }}
+                        >
+                          園藝
+                        </button>
+                      </span>
+                    )}
+                  </>
+                )}
                 {node.ephemeral && (
                   <span className="ff-badge" style={{ backgroundColor: 'var(--accent-blue-dim)', color: 'var(--accent-blue)' }}>
                     <Sparkles className="h-3 w-3" /> 精選

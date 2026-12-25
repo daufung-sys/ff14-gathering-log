@@ -15,6 +15,7 @@ export function createEmptyState(): UserProgressState {
     copyChannel: '/e',
     lastBackupAt: null,
     welcomeDismissed: false,
+    sharedItemCredit: {},
   };
 }
 
@@ -41,6 +42,12 @@ export function validateImportedState(raw: unknown): UserProgressState | null {
       : '/e';
   const lastBackupAt = typeof obj.lastBackupAt === 'string' ? obj.lastBackupAt : null;
   const welcomeDismissed = typeof obj.welcomeDismissed === 'boolean' ? obj.welcomeDismissed : false;
+  const sharedItemCredit: Record<string, 'MIN' | 'BTN'> = {};
+  if (obj.sharedItemCredit && typeof obj.sharedItemCredit === 'object' && !Array.isArray(obj.sharedItemCredit)) {
+    for (const [k, v] of Object.entries(obj.sharedItemCredit as Record<string, unknown>)) {
+      if (v === 'MIN' || v === 'BTN') sharedItemCredit[k] = v;
+    }
+  }
 
   return {
     checkedIds,
@@ -52,6 +59,7 @@ export function validateImportedState(raw: unknown): UserProgressState | null {
     copyChannel,
     lastBackupAt,
     welcomeDismissed,
+    sharedItemCredit,
   };
 }
 

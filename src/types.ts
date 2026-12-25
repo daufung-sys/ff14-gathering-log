@@ -197,6 +197,7 @@ export interface UserProgressState {
   copyChannel?: CopyChannel;
   lastBackupAt?: string | null;
   welcomeDismissed?: boolean;
+  sharedItemCredit?: Record<string, 'MIN' | 'BTN'>;
 }
 
 export interface FriendProgress {

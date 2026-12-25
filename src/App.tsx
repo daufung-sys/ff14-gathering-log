@@ -101,7 +101,16 @@ export default function App() {
   }, [showToast]);
 
   const itemById = useMemo(() => new Map(dataset.items.map((it) => [it.id, it])), []);
+  const sharedCountableItems = useMemo(
+    () => dataset.items.filter((it) => it.isShared && it.countsForAchievement),
+    []
+  );
   const checkedSet = useMemo(() => new Set(progress.checkedIds), [progress.checkedIds]);
+  const sharedItemCredit = useMemo(() => progress.sharedItemCredit ?? {}, [progress.sharedItemCredit]);
+  const unassignedSharedItems = useMemo(
+    () => sharedCountableItems.filter((it) => checkedSet.has(it.id) && !sharedItemCredit[String(it.id)]),
+    [sharedCountableItems, checkedSet, sharedItemCredit]
+  );
   const ownedFolkloreSet = useMemo(() => new Set(progress.ownedFolkloreIds), [progress.ownedFolkloreIds]);
   const alarmNodeSet = useMemo(() => new Set(progress.alarmNodeKeys), [progress.alarmNodeKeys]);
 
@@ -138,7 +147,7 @@ export default function App() {
     }
   }, [nowMs, progress.alarmNodeKeys, progress.soundEnabled, itemById, checkedSet, showToast]);
 
-  // Achievement counters (official client markable rules)
+  // Achievement counters (official client markable rules; dual-job items count only toward first-gather job)
   const stats = useMemo(() => {
     let minAvailable = 0;
     let btnAvailable = 0;
@@ -146,6 +155,19 @@ export default function App() {
     let btnCount = 0;
     for (const it of dataset.items) {
       if (!it.countsForAchievement) continue;
+      if (it.isShared) {
+        const isChecked = checkedSet.has(it.id);
+        const credit = sharedItemCredit[String(it.id)];
+        if (it.jobs.includes('MIN')) {
+          if (!(isChecked && credit === 'BTN')) minAvailable++;
+          if (isChecked && credit === 'MIN') minCount++;
+        }
+        if (it.jobs.includes('BTN')) {
+          if (!(isChecked && credit === 'MIN')) btnAvailable++;
+          if (isChecked && credit === 'BTN') btnCount++;
+        }
+        continue;
+      }
       if (it.jobs.includes('MIN')) {
         minAvailable++;
         if (checkedSet.has(it.id)) minCount++;
@@ -167,7 +189,7 @@ export default function App() {
       btnCount,
       fshCount,
     };
-  }, [checkedSet]);
+  }, [checkedSet, sharedItemCredit]);
 
   // Global filtered items (used by ZoneSweep & TimedRadar)
   const filteredItems = useMemo(() => {
@@ -200,29 +222,81 @@ export default function App() {
     });
   }, [filters, checkedSet, coopBothUncheckedOnly, friend]);
 
-  const handleToggleItem = useCallback((id: number) => {
-    setProgress((prev) => {
-      const set = new Set(prev.checkedIds);
-      if (set.has(id)) set.delete(id);
-      else set.add(id);
-      return { ...prev, checkedIds: [...set], updatedAt: new Date().toISOString() };
-    });
-  }, []);
+  const handleToggleItem = useCallback(
+    (id: number, sourceJob?: 'MIN' | 'BTN') => {
+      const item = itemById.get(id);
+      setProgress((prev) => {
+        const set = new Set(prev.checkedIds);
+        const nextCredit = { ...(prev.sharedItemCredit ?? {}) };
+        if (set.has(id)) {
+          set.delete(id);
+          delete nextCredit[String(id)];
+        } else {
+          set.add(id);
+          if (item?.isShared && item.countsForAchievement && sourceJob) {
+            nextCredit[String(id)] = sourceJob;
+          }
+        }
+        return {
+          ...prev,
+          checkedIds: [...set],
+          sharedItemCredit: nextCredit,
+          updatedAt: new Date().toISOString(),
+        };
+      });
+    },
+    [itemById]
+  );
 
   const handleBulkSetItems = useCallback(
-    (ids: number[], checked: boolean) => {
+    (ids: number[], checked: boolean, sourceJob?: 'MIN' | 'BTN') => {
       if (ids.length === 0) return;
       setProgress((prev) => {
         const set = new Set(prev.checkedIds);
+        const nextCredit = { ...(prev.sharedItemCredit ?? {}) };
         for (const id of ids) {
-          if (checked) set.add(id);
-          else set.delete(id);
+          if (checked) {
+            set.add(id);
+            const item = itemById.get(id);
+            if (item?.isShared && item.countsForAchievement && sourceJob && !nextCredit[String(id)]) {
+              nextCredit[String(id)] = sourceJob;
+            }
+          } else {
+            set.delete(id);
+            delete nextCredit[String(id)];
+          }
         }
-        return { ...prev, checkedIds: [...set], updatedAt: new Date().toISOString() };
+        return {
+          ...prev,
+          checkedIds: [...set],
+          sharedItemCredit: nextCredit,
+          updatedAt: new Date().toISOString(),
+        };
       });
       showToast(checked ? `已批量標記 ${ids.length} 項為已採集` : `已取消 ${ids.length} 項勾選`);
     },
-    [showToast]
+    [itemById, showToast]
+  );
+
+  const handleSetSharedItemCredit = useCallback(
+    (id: number, job: 'MIN' | 'BTN') => {
+      const item = itemById.get(id);
+      setProgress((prev) => {
+        const set = new Set(prev.checkedIds);
+        set.add(id);
+        return {
+          ...prev,
+          checkedIds: [...set],
+          sharedItemCredit: {
+            ...(prev.sharedItemCredit ?? {}),
+            [String(id)]: job,
+          },
+          updatedAt: new Date().toISOString(),
+        };
+      });
+      showToast(`已將「${item?.nameTw ?? id}」成就歸屬設為${job === 'MIN' ? '採掘師' : '園藝師'}`, 'info');
+    },
+    [itemById, showToast]
   );
 
   const handleToggleFolkloreBook = useCallback((bookId: number) => {
@@ -456,6 +530,56 @@ export default function App() {
             </div>
           </div>
         )}
+        {/* Unassigned Dual-Job Shared Item Credit Banner */}
+        {unassignedSharedItems.length > 0 && (
+          <div
+            className="ff-card mb-3 flex flex-wrap items-center justify-between gap-2 px-4 py-2.5 text-xs"
+            style={{
+              borderColor: 'rgba(245, 158, 11, 0.5)',
+              backgroundColor: 'var(--accent-amber-dim)',
+              color: 'var(--text-primary)',
+            }}
+          >
+            <span className="font-medium">
+              雙職共用項目歸屬未設定（遊戲內只會計入首次採集該項的職業）：
+            </span>
+            <div className="flex flex-wrap items-center gap-2.5">
+              {unassignedSharedItems.map((it) => (
+                <span
+                  key={it.id}
+                  className="inline-flex items-center gap-1.5 rounded-md border px-2 py-1"
+                  style={{ backgroundColor: 'var(--bg-canvas)', borderColor: 'rgba(245, 158, 11, 0.4)' }}
+                >
+                  <strong style={{ color: 'var(--text-primary)' }}>{it.nameTw}</strong>
+                  <button
+                    type="button"
+                    className="cursor-pointer rounded border px-1.5 py-0.5 font-semibold transition-colors hover:brightness-110"
+                    style={{
+                      borderColor: 'rgba(229, 184, 75, 0.45)',
+                      backgroundColor: 'var(--accent-gold-dim)',
+                      color: 'var(--accent-gold)',
+                    }}
+                    onClick={() => handleSetSharedItemCredit(it.id, 'MIN')}
+                  >
+                    採掘師
+                  </button>
+                  <button
+                    type="button"
+                    className="cursor-pointer rounded border px-1.5 py-0.5 font-semibold transition-colors hover:brightness-110"
+                    style={{
+                      borderColor: 'rgba(52, 211, 153, 0.45)',
+                      backgroundColor: 'var(--accent-emerald-dim)',
+                      color: 'var(--accent-emerald)',
+                    }}
+                    onClick={() => handleSetSharedItemCredit(it.id, 'BTN')}
+                  >
+                    園藝師
+                  </button>
+                </span>
+              ))}
+            </div>
+          </div>
+        )}
         {/* Accessible Tablist */}
         <div role="tablist" aria-label="檢視模式" className="ff-tablist mb-4">
           {TABS.map((tab, idx) => {
@@ -507,10 +631,12 @@ export default function App() {
               search={filters.search}
               copyChannel={copyChannel}
               friendUncheckedOnlySet={friendUncheckedOnlySet}
+              sharedItemCredit={sharedItemCredit}
               forcedJob={forcedJob}
               onSelectJob={(job) => setFilters((prev) => ({ ...prev, job }))}
               onToggleItem={handleToggleItem}
               onBulkSetItems={handleBulkSetItems}
+              onSetSharedItemCredit={handleSetSharedItemCredit}
               onCopyText={handleCopyText}
             />
           )}
@@ -521,9 +647,11 @@ export default function App() {
               nowMs={nowMs}
               checkedSet={checkedSet}
               ownedFolkloreIds={ownedFolkloreSet}
+              sharedItemCredit={sharedItemCredit}
               copyChannel={copyChannel}
               onToggleItem={handleToggleItem}
               onBulkSetItems={handleBulkSetItems}
+              onSetSharedItemCredit={handleSetSharedItemCredit}
               onCopyText={handleCopyText}
             />
           )}
@@ -536,9 +664,11 @@ export default function App() {
               ownedFolkloreIds={ownedFolkloreSet}
               alarmNodeKeys={alarmNodeSet}
               jobFilter={filters.job}
+              sharedItemCredit={sharedItemCredit}
               copyChannel={copyChannel}
               onToggleItem={handleToggleItem}
               onToggleAlarm={handleToggleAlarm}
+              onSetSharedItemCredit={handleSetSharedItemCredit}
               onCopyText={handleCopyText}
             />
           )}
@@ -552,10 +682,12 @@ export default function App() {
               ownedFolkloreIds={ownedFolkloreSet}
               copyChannel={copyChannel}
               friendUncheckedOnlySet={friendUncheckedOnlySet}
+              sharedItemCredit={sharedItemCredit}
               forcedJob={forcedJob}
               onSelectJob={(job) => setFilters((prev) => ({ ...prev, job }))}
               onToggleItem={handleToggleItem}
               onToggleFolkloreBook={handleToggleFolkloreBook}
+              onSetSharedItemCredit={handleSetSharedItemCredit}
               onCopyText={handleCopyText}
             />
           )}
@@ -617,6 +749,7 @@ export default function App() {
         profileName={progress.profileName ?? ''}
         checkedIds={progress.checkedIds}
         checkedSet={checkedSet}
+        sharedItemCredit={sharedItemCredit}
         allTrackableIds={allTrackableIds}
         gatheringDataset={dataset}
         fishingDataset={fishingDataset}

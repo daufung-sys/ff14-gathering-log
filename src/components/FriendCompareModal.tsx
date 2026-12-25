@@ -9,6 +9,7 @@ interface FriendCompareModalProps {
   profileName: string;
   checkedIds: number[];
   checkedSet: Set<number>;
+  sharedItemCredit?: Record<string, 'MIN' | 'BTN'>;
   allTrackableIds: number[];
   gatheringDataset: GatheringDataset;
   fishingDataset: FishingDataset;
@@ -28,6 +29,7 @@ export function FriendCompareModal({
   profileName,
   checkedIds,
   checkedSet,
+  sharedItemCredit,
   allTrackableIds,
   gatheringDataset,
   fishingDataset,
@@ -85,11 +87,17 @@ export function FriendCompareModal({
   );
 
   const compareStats = useMemo(() => {
-    const countFor = (set: Set<number>) => {
+    const countFor = (set: Set<number>, creditMap?: Record<string, 'MIN' | 'BTN'>) => {
       let min = 0;
       let btn = 0;
       for (const it of gatheringDataset.items) {
         if (!it.countsForAchievement || !set.has(it.id)) continue;
+        if (it.isShared && creditMap) {
+          const credit = creditMap[String(it.id)];
+          if (credit === 'MIN' && it.jobs.includes('MIN')) min++;
+          else if (credit === 'BTN' && it.jobs.includes('BTN')) btn++;
+          continue;
+        }
         if (it.jobs.includes('MIN')) min++;
         if (it.jobs.includes('BTN')) btn++;
       }
@@ -100,7 +108,7 @@ export function FriendCompareModal({
       return { min, btn, fsh };
     };
 
-    const mine = countFor(checkedSet);
+    const mine = countFor(checkedSet, sharedItemCredit);
     if (!friend) return { mine, theirs: null, mutualGatherCount: 0, mutualFishCount: 0, topMaps: [], topSpots: [] };
 
     const theirs = countFor(friend.checkedSet);
@@ -137,7 +145,7 @@ export function FriendCompareModal({
       .slice(0, 5);
 
     return { mine, theirs, mutualGatherCount, mutualFishCount, topMaps, topSpots };
-  }, [gatheringDataset, fishingDataset, checkedSet, friend]);
+  }, [gatheringDataset, fishingDataset, checkedSet, sharedItemCredit, friend]);
 
   const handleLoad = () => {
     const decoded = decodeShareCode(pasteInput, allTrackableIds);

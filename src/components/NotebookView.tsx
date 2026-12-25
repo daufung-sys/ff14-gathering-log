@@ -13,10 +13,12 @@ interface NotebookViewProps {
   search: string;
   copyChannel?: CopyChannel;
   friendUncheckedOnlySet?: Set<number> | null;
+  sharedItemCredit?: Record<string, 'MIN' | 'BTN'>;
   forcedJob?: 'MIN' | 'BTN' | null;
   onSelectJob?: (job: 'MIN' | 'BTN') => void;
-  onToggleItem: (id: number) => void;
-  onBulkSetItems: (ids: number[], checked: boolean) => void;
+  onToggleItem: (id: number, sourceJob?: 'MIN' | 'BTN') => void;
+  onBulkSetItems: (ids: number[], checked: boolean, sourceJob?: 'MIN' | 'BTN') => void;
+  onSetSharedItemCredit?: (id: number, job: 'MIN' | 'BTN') => void;
   onCopyText: (text: string, label: string) => void;
 }
 
@@ -39,10 +41,12 @@ export function NotebookView({
   search,
   copyChannel = '/e',
   friendUncheckedOnlySet = null,
+  sharedItemCredit,
   forcedJob,
   onSelectJob,
   onToggleItem,
   onBulkSetItems,
+  onSetSharedItemCredit,
   onCopyText,
 }: NotebookViewProps) {
   const [subType, setSubType] = useState<number>(forcedJob === 'BTN' ? 2 : 0);
@@ -185,6 +189,8 @@ export function NotebookView({
                   item={item}
                   checked={checkedSet.has(item.id)}
                   ownedFolkloreIds={ownedFolkloreIds}
+                  sharedCredit={sharedItemCredit?.[String(item.id)] ?? null}
+                  onSetSharedCredit={onSetSharedItemCredit}
                   copyChannel={copyChannel}
                   onToggle={onToggleItem}
                   onCopyText={onCopyText}
@@ -295,7 +301,7 @@ export function NotebookView({
                       type="checkbox"
                       className={`ff-checkbox ${activePage.job === 'MIN' ? 'ff-checkbox--gold' : ''}`}
                       checked={allCheckedOnPage}
-                      onChange={() => onBulkSetItems(pageTargetIds, !allCheckedOnPage)}
+                      onChange={() => onBulkSetItems(pageTargetIds, !allCheckedOnPage, activePage.job === 'BTN' ? 'BTN' : 'MIN')}
                     />
                     <span>{allCheckedOnPage ? '取消整頁勾選' : '整頁全選（標記已採）'}</span>
                   </label>
@@ -314,8 +320,10 @@ export function NotebookView({
                       item={item}
                       checked={checkedSet.has(item.id)}
                       ownedFolkloreIds={ownedFolkloreIds}
+                      sharedCredit={sharedItemCredit?.[String(item.id)] ?? null}
+                      onSetSharedCredit={onSetSharedItemCredit}
                       copyChannel={copyChannel}
-                      onToggle={onToggleItem}
+                      onToggle={(id) => onToggleItem(id, activePage.job === 'BTN' ? 'BTN' : 'MIN')}
                       onCopyText={onCopyText}
                       deferred={false}
                     />
