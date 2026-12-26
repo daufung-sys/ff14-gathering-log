@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { Anchor, Bell, BellOff, BookOpen, Clock, Cloud, Copy, MapPin, Radio, Sparkles, Target } from 'lucide-react';
+import { Anchor, Bell, BellOff, BookOpen, Clock, Cloud, Copy, Map as MapIcon, MapPin, Radio, Sparkles, Target } from 'lucide-react';
 import type {
   CopyChannel,
   FishingDataset,
@@ -9,8 +9,10 @@ import type {
   GatheringItemRecord,
   GatheringJob,
   GatheringNodeInfo,
+  MapModalRequest,
 } from '../types';
 import { formatDuration, formatEtWindows, formatLocalClock, getNodeWindowState } from '../utils/eorzeaTime';
+import { buildFishMapRequest, buildItemMapRequest } from '../utils/mapRequests';
 import { ItemIcon } from './ItemRow';
 import { FishIcon, formatSpotDisplay } from './FishRow';
 
@@ -30,6 +32,7 @@ interface TimedRadarViewProps {
   onToggleAlarm: (nodeKey: string) => void;
   onSetSharedItemCredit?: (id: number, job: 'MIN' | 'BTN') => void;
   onCopyText: (text: string, label: string) => void;
+  onOpenMap?: (req: MapModalRequest) => void;
 }
 
 type GatherTimedEntry = {
@@ -75,6 +78,7 @@ export function TimedRadarView({
   onToggleAlarm,
   onSetSharedItemCredit,
   onCopyText,
+  onOpenMap,
 }: TimedRadarViewProps) {
   const [onlyUnchecked, setOnlyUnchecked] = useState(true);
   const [onlyOwnedFolklore, setOnlyOwnedFolklore] = useState(false);
@@ -167,6 +171,7 @@ export function TimedRadarView({
         onToggleItem={onToggleItem}
         onToggleAlarm={onToggleAlarm}
         onCopyText={onCopyText}
+        onOpenMap={onOpenMap}
         deferred={deferred}
       />
     ) : (
@@ -174,12 +179,14 @@ export function TimedRadarView({
         key={entry.key}
         entry={entry}
         dataset={fishingDataset}
+        spotById={spotById}
         checked={checkedSet.has(entry.fish.id)}
         alarmed={alarmNodeKeys.has(entry.key)}
         copyChannel={copyChannel}
         onToggleItem={onToggleItem}
         onToggleAlarm={onToggleAlarm}
         onCopyText={onCopyText}
+        onOpenMap={onOpenMap}
         deferred={deferred}
       />
     );
@@ -325,6 +332,7 @@ function RadarCard({
   onToggleItem,
   onToggleAlarm,
   onCopyText,
+  onOpenMap,
   deferred = false,
 }: {
   entry: GatherTimedEntry;
@@ -336,6 +344,7 @@ function RadarCard({
   onToggleItem: (id: number, sourceJob?: 'MIN' | 'BTN') => void;
   onToggleAlarm: (key: string) => void;
   onCopyText: (text: string, label: string) => void;
+  onOpenMap?: (req: MapModalRequest) => void;
   deferred?: boolean;
 }) {
   const { item, node, window: win, hasBook } = entry;
@@ -525,6 +534,17 @@ function RadarCard({
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
+              {onOpenMap && node.mapId > 0 && (
+                <button
+                  type="button"
+                  className="btn-surface px-2 py-1"
+                  onClick={() => onOpenMap(buildItemMapRequest(item, node, copyChannel))}
+                  title="在遊戲地圖上查看座標標記"
+                  aria-label={`在地圖查看 ${item.nameTw}`}
+                >
+                  <MapIcon className="h-3.5 w-3.5" style={{ color: 'var(--accent-gold)' }} />
+                </button>
+              )}
               <button
                 type="button"
                 className="btn-surface px-2 py-1"
@@ -557,22 +577,26 @@ function RadarCard({
 function FishRadarCard({
   entry,
   dataset,
+  spotById,
   checked,
   alarmed,
   copyChannel = '/e',
   onToggleItem,
   onToggleAlarm,
   onCopyText,
+  onOpenMap,
   deferred = false,
 }: {
   entry: FishTimedEntry;
   dataset: FishingDataset;
+  spotById: Map<number, FishingSpotRecord>;
   checked: boolean;
   alarmed: boolean;
   copyChannel?: CopyChannel;
   onToggleItem: (id: number) => void;
   onToggleAlarm: (key: string) => void;
   onCopyText: (text: string, label: string) => void;
+  onOpenMap?: (req: MapModalRequest) => void;
   deferred?: boolean;
 }) {
   const { fish, src, spot, window: win, hasBook } = entry;
@@ -724,6 +748,17 @@ function FishRadarCard({
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
+              {onOpenMap && spot.mapId > 0 && (
+                <button
+                  type="button"
+                  className="btn-surface px-2 py-1"
+                  onClick={() => onOpenMap(buildFishMapRequest(fish, spot, dataset, spotById, copyChannel))}
+                  title="在遊戲地圖上查看釣場座標"
+                  aria-label={`在地圖查看 ${fish.nameTw}`}
+                >
+                  <MapIcon className="h-3.5 w-3.5" style={{ color: 'var(--accent-sky)' }} />
+                </button>
+              )}
               <button
                 type="button"
                 className="btn-surface px-2 py-1"

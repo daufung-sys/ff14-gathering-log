@@ -8,6 +8,7 @@ import type {
   FishRecord,
   GatheringItemRecord,
   GatheringJob,
+  MapModalRequest,
   NotebookPageRecord,
 } from '../types';
 import { ItemRow } from './ItemRow';
@@ -38,6 +39,7 @@ interface NotebookViewProps {
   onBulkSetItems: (ids: number[], checked: boolean, sourceJob?: 'MIN' | 'BTN') => void;
   onSetSharedItemCredit?: (id: number, job: 'MIN' | 'BTN') => void;
   onCopyText: (text: string, label: string) => void;
+  onOpenMap?: (req: MapModalRequest) => void;
 }
 
 const SUBTYPES: Array<{ subType: number; job: GatheringJob; label: string }> = [
@@ -75,6 +77,7 @@ export function NotebookView({
   onBulkSetItems,
   onSetSharedItemCredit,
   onCopyText,
+  onOpenMap,
 }: NotebookViewProps) {
   const [selectedPageId, setSelectedPageId] = useState<number | null>(null);
   const pageCheckRef = useRef<HTMLInputElement>(null);
@@ -220,6 +223,7 @@ export function NotebookView({
           onToggleItem={(id) => onToggleItem(id)}
           onBulkSetItems={(ids, checked) => onBulkSetItems(ids, checked)}
           onCopyText={onCopyText}
+          onOpenMap={onOpenMap}
         />
       ) : query ? (
         <section className="ff-card p-3 sm:p-4">
@@ -245,6 +249,7 @@ export function NotebookView({
                   copyChannel={copyChannel}
                   onToggle={onToggleItem}
                   onCopyText={onCopyText}
+                  onOpenMap={onOpenMap}
                 />
               ))}
             </div>
@@ -376,6 +381,7 @@ export function NotebookView({
                       copyChannel={copyChannel}
                       onToggle={(id) => onToggleItem(id, activePage.job === 'BTN' ? 'BTN' : 'MIN')}
                       onCopyText={onCopyText}
+                      onOpenMap={onOpenMap}
                       deferred={false}
                     />
                   ))}

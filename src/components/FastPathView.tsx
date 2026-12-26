@@ -8,6 +8,7 @@ import type {
   GatheringItemRecord,
   GatheringJob,
   JobTargetMeta,
+  MapModalRequest,
 } from '../types';
 import { ItemRow } from './ItemRow';
 import { FishFastPathSubView } from './FishingView';
@@ -31,6 +32,7 @@ interface FastPathViewProps {
   onToggleFolkloreBook: (bookId: number) => void;
   onSetSharedItemCredit?: (id: number, job: 'MIN' | 'BTN') => void;
   onCopyText: (text: string, label: string) => void;
+  onOpenMap?: (req: MapModalRequest) => void;
 }
 
 export function FastPathView({
@@ -52,6 +54,7 @@ export function FastPathView({
   onToggleFolkloreBook,
   onSetSharedItemCredit,
   onCopyText,
+  onOpenMap,
 }: FastPathViewProps) {
   const [selectedJob, setSelectedJob] = useState<GatheringJob>(forcedJob ?? 'MIN');
   const [openTier, setOpenTier] = useState<Record<number, boolean>>({ 1: true, 2: true, 3: false, 4: false });
@@ -185,6 +188,7 @@ export function FastPathView({
           onToggleItem={(id) => onToggleItem(id)}
           onToggleFolkloreBook={onToggleFolkloreBook}
           onCopyText={onCopyText}
+          onOpenMap={onOpenMap}
         />
       ) : (
       <>
@@ -261,6 +265,7 @@ export function FastPathView({
         copyChannel={copyChannel}
         onToggleItem={(id) => onToggleItem(id, job)}
         onCopyText={onCopyText}
+        onOpenMap={onOpenMap}
       />
 
       <TierSection
@@ -281,6 +286,7 @@ export function FastPathView({
         copyChannel={copyChannel}
         onToggleItem={(id) => onToggleItem(id, job)}
         onCopyText={onCopyText}
+        onOpenMap={onOpenMap}
       />
 
       <TierSection
@@ -301,6 +307,7 @@ export function FastPathView({
         copyChannel={copyChannel}
         onToggleItem={(id) => onToggleItem(id, job)}
         onCopyText={onCopyText}
+        onOpenMap={onOpenMap}
       />
 
       {/* Tier 4 + Unowned Folklore CP Ranking */}
@@ -393,6 +400,7 @@ export function FastPathView({
                         copyChannel={copyChannel}
                         onToggle={(id) => onToggleItem(id, job)}
                         onCopyText={onCopyText}
+                        onOpenMap={onOpenMap}
                       />
                     ))}
                 </div>
@@ -424,6 +432,7 @@ function TierSection({
   copyChannel = '/e',
   onToggleItem,
   onCopyText,
+  onOpenMap,
 }: {
   tier: number;
   title: string;
@@ -442,6 +451,7 @@ function TierSection({
   copyChannel?: CopyChannel;
   onToggleItem: (id: number) => void;
   onCopyText: (text: string, label: string) => void;
+  onOpenMap?: (req: MapModalRequest) => void;
 }) {
   return (
     <section className="ff-card overflow-hidden">
@@ -488,6 +498,7 @@ function TierSection({
                 copyChannel={copyChannel}
                 onToggle={onToggleItem}
                 onCopyText={onCopyText}
+                onOpenMap={onOpenMap}
               />
             ))
           )}

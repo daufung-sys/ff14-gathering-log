@@ -8,13 +8,15 @@ import {
   Cloud,
   Copy,
   Fish,
+  Map as MapIcon,
   MapPin,
   Sparkles,
   Target,
   Waves,
 } from 'lucide-react';
-import type { CopyChannel, FishingDataset, FishingSpotRecord, FishRecord, FishSourceInfo } from '../types';
+import type { CopyChannel, FishingDataset, FishingSpotRecord, FishRecord, FishSourceInfo, MapModalRequest } from '../types';
 import { formatDuration, formatEtWindows, getNodeWindowState } from '../utils/eorzeaTime';
+import { buildFishMapRequest } from '../utils/mapRequests';
 
 interface FishRowProps {
   fish: FishRecord;
@@ -25,6 +27,7 @@ interface FishRowProps {
   ownedFolkloreIds: Set<number>;
   onToggle: (id: number) => void;
   onCopyText: (text: string, label: string) => void;
+  onOpenMap?: (req: MapModalRequest) => void;
   copyChannel?: CopyChannel;
   preferredSpotId?: number;
   deferred?: boolean;
@@ -118,6 +121,7 @@ export function FishRow({
   ownedFolkloreIds,
   onToggle,
   onCopyText,
+  onOpenMap,
   copyChannel = '/e',
   preferredSpotId,
   deferred = true,
@@ -348,6 +352,17 @@ export function FishRow({
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
+              {onOpenMap && primarySpot.mapId > 0 && (
+                <button
+                  type="button"
+                  className="btn-surface px-2"
+                  onClick={() => onOpenMap(buildFishMapRequest(fish, primarySpot, dataset, spotById, copyChannel))}
+                  title="在遊戲地圖上查看釣場座標"
+                  aria-label={`在地圖查看 ${fish.nameTw}`}
+                >
+                  <MapIcon className="h-3.5 w-3.5" style={{ color: 'var(--accent-sky)' }} />
+                </button>
+              )}
               <button
                 type="button"
                 className="btn-surface px-2"
@@ -398,13 +413,25 @@ export function FishRow({
                     </span>
                   )}
                 </div>
-                <button
-                  type="button"
-                  className="btn-surface px-2 py-1 text-[11px]"
-                  onClick={() => onCopyText(buildFishCoordText(fish, sp, src, dataset, copyChannel), `${fish.nameTw} 座標 (${copyChannel})`)}
-                >
-                  <Copy className="h-3 w-3" /> 複製
-                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  {onOpenMap && sp.mapId > 0 && (
+                    <button
+                      type="button"
+                      className="btn-surface px-2 py-1 text-[11px]"
+                      onClick={() => onOpenMap(buildFishMapRequest(fish, sp, dataset, spotById, copyChannel))}
+                      title="在遊戲地圖上查看釣場座標"
+                    >
+                      <MapIcon className="h-3 w-3" style={{ color: 'var(--accent-sky)' }} /> 地圖
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    className="btn-surface px-2 py-1 text-[11px]"
+                    onClick={() => onCopyText(buildFishCoordText(fish, sp, src, dataset, copyChannel), `${fish.nameTw} 座標 (${copyChannel})`)}
+                  >
+                    <Copy className="h-3 w-3" /> 複製
+                  </button>
+                </div>
               </div>
             );
           })}

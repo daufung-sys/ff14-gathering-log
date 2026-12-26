@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import { Anchor, ChevronDown, ChevronRight, ChevronUp, Clock, Fish, Lock, MapPin, Navigation, Pickaxe, Target, Unlock } from 'lucide-react';
-import type { CopyChannel, FishingDataset, FishingSpotRecord, FishRecord, GatheringItemRecord, GatheringJob } from '../types';
+import { Anchor, ChevronDown, ChevronRight, ChevronUp, Clock, Fish, Lock, Map as MapIcon, MapPin, Navigation, Pickaxe, Target, Unlock } from 'lucide-react';
+import type { CopyChannel, FishingDataset, FishingSpotRecord, FishRecord, GatheringItemRecord, GatheringJob, MapModalRequest } from '../types';
 import { formatDuration, getNodeWindowState } from '../utils/eorzeaTime';
 import { getRegionForSpot } from '../data/fishingRegions';
+import { buildZoneMapRequest } from '../utils/mapRequests';
 import { ItemRow } from './ItemRow';
 import { FishRow } from './FishRow';
 import { summarizeSpotPreparation } from './FishingView';
@@ -22,6 +23,7 @@ interface ZoneSweepViewProps {
   onBulkSetItems: (ids: number[], checked: boolean) => void;
   onSetSharedItemCredit?: (id: number, job: 'MIN' | 'BTN') => void;
   onCopyText: (text: string, label: string) => void;
+  onOpenMap?: (req: MapModalRequest) => void;
 }
 
 const EXP_LABELS: Record<number, string> = {
@@ -103,6 +105,7 @@ export function ZoneSweepView({
   onBulkSetItems,
   onSetSharedItemCredit,
   onCopyText,
+  onOpenMap,
 }: ZoneSweepViewProps) {
   const [sortMode, setSortMode] = useState<'expansion' | 'unchecked' | 'time'>('unchecked');
   const [includeFishInAll, setIncludeFishInAll] = useState(true);
@@ -639,6 +642,20 @@ export function ZoneSweepView({
                     )}
                     {collapsed ? <ChevronDown className="ml-auto h-4 w-4" /> : <ChevronUp className="ml-auto h-4 w-4" />}
                   </button>
+                  {onOpenMap && z.mapId > 0 && (
+                    <button
+                      type="button"
+                      className="btn-surface shrink-0 px-2.5 py-1 text-xs"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        onOpenMap(buildZoneMapRequest(z.zoneNameTw, z.mapId, z.items, z.spots, fishingDataset, copyChannel, jobFilter));
+                      }}
+                      title="在地圖上總覽本圖所有礦草與釣場標記"
+                    >
+                      <MapIcon className="h-3.5 w-3.5" style={{ color: 'var(--accent-gold)' }} />
+                      <span>查看地圖</span>
+                    </button>
+                  )}
                 </div>
 
                 {!collapsed && (
@@ -672,6 +689,7 @@ export function ZoneSweepView({
                             copyChannel={copyChannel}
                             onToggle={onToggleItem}
                             onCopyText={onCopyText}
+                            onOpenMap={onOpenMap}
                             preferredZoneId={z.zoneId}
                           />
                         ))}
@@ -806,6 +824,7 @@ export function ZoneSweepView({
                                           copyChannel={copyChannel}
                                           onToggle={onToggleItem}
                                           onCopyText={onCopyText}
+                                          onOpenMap={onOpenMap}
                                           preferredSpotId={spId}
                                         />
                                       ))}

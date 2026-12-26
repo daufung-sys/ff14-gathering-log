@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { BookOpenCheck, Clock, HelpCircle, Map as MapIcon, Sparkles, Users, X } from 'lucide-react';
 import rawData from './data/gathering-data.json';
 import rawFishingData from './data/fishing-data.json';
+import rawMapsData from './data/maps-data.json';
 import type {
   ActiveTab,
   CopyChannel,
@@ -11,6 +12,8 @@ import type {
   FriendProgress,
   GatheringDataset,
   GatheringJob,
+  MapModalRequest,
+  MapsDataset,
   UserProgressState,
 } from './types';
 import { getEorzeaTime, getNodeWindowState } from './utils/eorzeaTime';
@@ -28,10 +31,12 @@ import { FolkloreModal } from './components/FolkloreModal';
 import { BackupModal } from './components/BackupModal';
 import { FriendCompareModal } from './components/FriendCompareModal';
 import { HelpModal } from './components/HelpModal';
+import { GameMapModal } from './components/GameMapModal';
 import { Toast } from './components/Toast';
 
 const dataset = rawData as unknown as GatheringDataset;
 const fishingDataset = rawFishingData as unknown as FishingDataset;
+const mapsDataset = rawMapsData as unknown as MapsDataset;
 const allFolkloreBooks = [...dataset.folkloreBooks, ...fishingDataset.folkloreBooks];
 const allTrackableIds = [
   ...new Set([
@@ -66,6 +71,7 @@ export default function App() {
   const [backupOpen, setBackupOpen] = useState(false);
   const [friendOpen, setFriendOpen] = useState(false);
   const [helpOpen, setHelpOpen] = useState(false);
+  const [mapModalReq, setMapModalReq] = useState<MapModalRequest | null>(null);
   const [friend, setFriend] = useState<FriendProgress | null>(null);
   const [coopBothUncheckedOnly, setCoopBothUncheckedOnly] = useState(false);
   const [toast, setToast] = useState<{ message: string; kind: 'success' | 'info' } | null>(null);
@@ -784,6 +790,7 @@ export default function App() {
               onBulkSetItems={handleBulkSetItems}
               onSetSharedItemCredit={handleSetSharedItemCredit}
               onCopyText={handleCopyText}
+              onOpenMap={setMapModalReq}
             />
           )}
 
@@ -803,6 +810,7 @@ export default function App() {
               onBulkSetItems={handleBulkSetItems}
               onSetSharedItemCredit={handleSetSharedItemCredit}
               onCopyText={handleCopyText}
+              onOpenMap={setMapModalReq}
             />
           )}
 
@@ -823,6 +831,7 @@ export default function App() {
               onToggleAlarm={handleToggleAlarm}
               onSetSharedItemCredit={handleSetSharedItemCredit}
               onCopyText={handleCopyText}
+              onOpenMap={setMapModalReq}
             />
           )}
 
@@ -846,6 +855,7 @@ export default function App() {
               onToggleFolkloreBook={handleToggleFolkloreBook}
               onSetSharedItemCredit={handleSetSharedItemCredit}
               onCopyText={handleCopyText}
+              onOpenMap={setMapModalReq}
             />
           )}
         </div>
@@ -911,6 +921,15 @@ export default function App() {
       />
 
       <HelpModal open={helpOpen} onClose={() => setHelpOpen(false)} />
+
+      <GameMapModal
+        request={mapModalReq}
+        mapsById={mapsDataset.maps}
+        checkedSet={checkedSet}
+        onClose={() => setMapModalReq(null)}
+        onToggleItem={handleToggleItem}
+        onCopyText={handleCopyText}
+      />
 
       <Toast message={toast?.message ?? null} kind={toast?.kind} />
     </div>

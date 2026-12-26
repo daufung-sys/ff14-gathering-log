@@ -209,3 +209,46 @@ export interface FriendProgress {
   checkedSet: Set<number>;
   rawCode: string;
 }
+
+export interface MapAetherytePin {
+  id: number;
+  nameTw: string;
+  x: number;
+  y: number;
+}
+
+export interface MapMetaRecord {
+  id: number;
+  nameTw: string;
+  path: string;
+  sizeFactor: number;
+  aetherytes: MapAetherytePin[];
+}
+
+export interface MapsDataset {
+  generatedAt: string;
+  maps: Record<string, MapMetaRecord>;
+}
+
+export interface MapPinEntry {
+  id: string;
+  itemId: number;
+  kind: 'MIN' | 'BTN' | 'FSH';
+  title: string;
+  subtitle?: string;
+  x: number;
+  y: number;
+  isTimed?: boolean;
+  copyText: string;
+  copyLabel: string;
+  highlight?: boolean;
+}
+
+export interface MapModalRequest {
+  mode: 'single' | 'zone';
+  mapId: number;
+  title: string;
+  subtitle?: string;
+  pins: MapPinEntry[];
+  altMaps?: Array<{ mapId: number; nameTw: string; pins: MapPinEntry[] }>;
+}

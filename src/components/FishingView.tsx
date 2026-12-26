@@ -7,14 +7,16 @@ import {
   ChevronRight,
   ChevronUp,
   Lock,
+  Map as MapIcon,
   MapPin,
   Navigation,
   Target,
   Trophy,
   Unlock,
 } from 'lucide-react';
-import type { CopyChannel, FishingDataset, FishingSpotRecord, FishKindFilter, FishRecord } from '../types';
+import type { CopyChannel, FishingDataset, FishingSpotRecord, FishKindFilter, FishRecord, MapModalRequest } from '../types';
 import { getRegionForSpot } from '../data/fishingRegions';
+import { buildSpotMapRequest } from '../utils/mapRequests';
 import { FishRow, formatSpotDisplay } from './FishRow';
 
 /* ==================== Sub-view 1: Spot Log ==================== */
@@ -32,6 +34,7 @@ export function SpotLogSubView({
   onToggleItem,
   onBulkSetItems,
   onCopyText,
+  onOpenMap,
 }: {
   dataset: FishingDataset;
   fishById: Map<number, FishRecord>;
@@ -46,6 +49,7 @@ export function SpotLogSubView({
   onToggleItem: (id: number) => void;
   onBulkSetItems: (ids: number[], checked: boolean) => void;
   onCopyText: (text: string, label: string) => void;
+  onOpenMap?: (req: MapModalRequest) => void;
 }) {
   const [selectedRegionId, setSelectedRegionId] = useState<string | null>(null);
   const [expandedMapIds, setExpandedMapIds] = useState<Set<number>>(new Set());
@@ -253,6 +257,7 @@ export function SpotLogSubView({
                 copyChannel={copyChannel}
                 onToggle={onToggleItem}
                 onCopyText={onCopyText}
+                onOpenMap={onOpenMap}
               />
             ))}
             {globalMatches.length > searchLimit && (
@@ -449,25 +454,46 @@ export function SpotLogSubView({
                 </p>
               </div>
 
-              {spotAllIds.length > 0 && (
-                <label
-                  className="ff-check-label ff-check-label-text rounded-lg border px-3 text-xs font-semibold"
-                  style={{
-                    borderColor: allChecked ? 'rgba(52, 211, 153, 0.45)' : 'var(--border-strong)',
-                    backgroundColor: allChecked ? 'var(--accent-emerald-dim)' : 'var(--bg-elevated)',
-                    color: allChecked ? 'var(--accent-emerald)' : 'var(--text-primary)',
-                  }}
-                >
-                  <input
-                    ref={bulkCheckRef}
-                    type="checkbox"
-                    className="ff-checkbox ff-checkbox--sky"
-                    checked={allChecked}
-                    onChange={() => onBulkSetItems(spotAllIds, !allChecked)}
-                  />
-                  <span>{allChecked ? '取消本釣場勾選' : '本釣場全選（標記已釣）'}</span>
-                </label>
-              )}
+              <div className="flex flex-wrap items-center gap-2">
+                {onOpenMap && activeSpot.mapId > 0 && (
+                  <button
+                    type="button"
+                    className="btn-surface px-2.5 py-1.5 text-xs"
+                    onClick={() => {
+                      const mapFishes =
+                        spotFish.length > 0
+                          ? spotFish
+                          : activeSpot.fishIds
+                              .map((id) => fishById.get(id))
+                              .filter((f): f is FishRecord => Boolean(f));
+                      onOpenMap(buildSpotMapRequest(activeSpot, mapFishes, dataset, copyChannel));
+                    }}
+                    title="在遊戲地圖上查看此釣場"
+                  >
+                    <MapIcon className="h-3.5 w-3.5" style={{ color: 'var(--accent-sky)' }} />
+                    <span>查看地圖</span>
+                  </button>
+                )}
+                {spotAllIds.length > 0 && (
+                  <label
+                    className="ff-check-label ff-check-label-text rounded-lg border px-3 text-xs font-semibold"
+                    style={{
+                      borderColor: allChecked ? 'rgba(52, 211, 153, 0.45)' : 'var(--border-strong)',
+                      backgroundColor: allChecked ? 'var(--accent-emerald-dim)' : 'var(--bg-elevated)',
+                      color: allChecked ? 'var(--accent-emerald)' : 'var(--text-primary)',
+                    }}
+                  >
+                    <input
+                      ref={bulkCheckRef}
+                      type="checkbox"
+                      className="ff-checkbox ff-checkbox--sky"
+                      checked={allChecked}
+                      onChange={() => onBulkSetItems(spotAllIds, !allChecked)}
+                    />
+                    <span>{allChecked ? '取消本釣場勾選' : '本釣場全選（標記已釣）'}</span>
+                  </label>
+                )}
+              </div>
             </div>
 
             {spotFish.length === 0 ? (
@@ -488,6 +514,7 @@ export function SpotLogSubView({
                     copyChannel={copyChannel}
                     onToggle={onToggleItem}
                     onCopyText={onCopyText}
+                    onOpenMap={onOpenMap}
                     preferredSpotId={activeSpot.id}
                     deferred={false}
                   />
@@ -558,6 +585,7 @@ export function FishFastPathSubView({
   onToggleItem,
   onToggleFolkloreBook,
   onCopyText,
+  onOpenMap,
 }: {
   dataset: FishingDataset;
   spotById: Map<number, FishingSpotRecord>;
@@ -570,6 +598,7 @@ export function FishFastPathSubView({
   onToggleItem: (id: number) => void;
   onToggleFolkloreBook: (bookId: number) => void;
   onCopyText: (text: string, label: string) => void;
+  onOpenMap?: (req: MapModalRequest) => void;
 }) {
   const [viewMode, setViewMode] = useState<'byMap' | 'bySpot' | 'byTier'>('byMap');
   const [selectedTiers, setSelectedTiers] = useState<number[]>([1, 2]);
@@ -871,6 +900,7 @@ export function FishFastPathSubView({
                 copyChannel={copyChannel}
                 onToggle={onToggleItem}
                 onCopyText={onCopyText}
+                onOpenMap={onOpenMap}
                 preferredSpotId={spId}
               />
             ))}
@@ -931,6 +961,7 @@ export function FishFastPathSubView({
                   copyChannel={copyChannel}
                   onToggle={onToggleItem}
                   onCopyText={onCopyText}
+                  onOpenMap={onOpenMap}
                 />
               ))}
               {unchecked.length > limits[tier] && (

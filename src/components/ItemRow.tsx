@@ -8,12 +8,14 @@ import {
   Copy,
   EyeOff,
   Leaf,
+  Map as MapIcon,
   MapPin,
   Pickaxe,
   Sparkles,
 } from 'lucide-react';
-import type { CopyChannel, GatheringItemRecord, GatheringNodeInfo } from '../types';
+import type { CopyChannel, GatheringItemRecord, GatheringNodeInfo, MapModalRequest } from '../types';
 import { formatEtWindows } from '../utils/eorzeaTime';
+import { buildItemMapRequest } from '../utils/mapRequests';
 
 interface ItemRowProps {
   item: GatheringItemRecord;
@@ -23,6 +25,7 @@ interface ItemRowProps {
   onSetSharedCredit?: (id: number, job: 'MIN' | 'BTN') => void;
   onToggle: (id: number) => void;
   onCopyText: (text: string, label: string) => void;
+  onOpenMap?: (req: MapModalRequest) => void;
   copyChannel?: CopyChannel;
   preferredZoneId?: number;
   deferred?: boolean;
@@ -83,6 +86,7 @@ export function ItemRow({
   onSetSharedCredit,
   onToggle,
   onCopyText,
+  onOpenMap,
   copyChannel = '/e',
   preferredZoneId,
   deferred = true,
@@ -323,6 +327,17 @@ export function ItemRow({
             </div>
 
             <div className="flex shrink-0 items-center gap-1">
+              {onOpenMap && primaryNode.mapId > 0 && (
+                <button
+                  type="button"
+                  className="btn-surface px-2"
+                  onClick={() => onOpenMap(buildItemMapRequest(item, primaryNode, copyChannel))}
+                  title="在遊戲地圖上查看座標標記"
+                  aria-label={`在地圖查看 ${item.nameTw}`}
+                >
+                  <MapIcon className="h-3.5 w-3.5" style={{ color: 'var(--accent-gold)' }} />
+                </button>
+              )}
               <button
                 type="button"
                 className="btn-surface px-2"
@@ -376,13 +391,25 @@ export function ItemRow({
                   </span>
                 )}
               </div>
-              <button
-                type="button"
-                className="btn-surface px-2 py-1 text-[11px]"
-                onClick={() => onCopyText(buildCoordText(item, n, copyChannel), `${item.nameTw} 座標 (${copyChannel})`)}
-              >
-                <Copy className="h-3 w-3" /> 複製
-              </button>
+              <div className="flex shrink-0 items-center gap-1">
+                {onOpenMap && n.mapId > 0 && (
+                  <button
+                    type="button"
+                    className="btn-surface px-2 py-1 text-[11px]"
+                    onClick={() => onOpenMap(buildItemMapRequest(item, n, copyChannel))}
+                    title="在遊戲地圖上查看座標"
+                  >
+                    <MapIcon className="h-3 w-3" style={{ color: 'var(--accent-gold)' }} /> 地圖
+                  </button>
+                )}
+                <button
+                  type="button"
+                  className="btn-surface px-2 py-1 text-[11px]"
+                  onClick={() => onCopyText(buildCoordText(item, n, copyChannel), `${item.nameTw} 座標 (${copyChannel})`)}
+                >
+                  <Copy className="h-3 w-3" /> 複製
+                </button>
+              </div>
             </div>
           ))}
         </div>
